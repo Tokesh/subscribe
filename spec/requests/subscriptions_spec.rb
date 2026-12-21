@@ -1,0 +1,67 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Subscriptions' do
+  let(:site) { create_site(url: 'https://blog.example.test') }
+
+  def subscribe(**params)
+    post site_subscriptions_path(site), params: { email: 'Reader@Example.test' }.merge(params)
+  end
+
+  it 'creates a pending subscriber' do
+    perform_enqueued_jobs { subscribe }
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('Check your email')
+    expect(site.subscribers.first).to have_attributes(email: 'reader@example.test', state: 'pending')
+  end
+
+  it 'emails a confirmation link' do
+    perform_enqueued_jobs { subscribe }
+    mail = ActionMailer::Base.deliveries.last
+    expect(mail.to).to eq(['reader@example.test'])
+    expect(mail.subject).to eq('Confirm your subscription to Test Blog')
+    expect(mail.text_part.body.decoded).to match(%r{http://example.com/confirm/\S+})
+  end
+
+  it 'answers the same for an address that is already confirmed, without sending email' do
+    create_subscriber(site: site, email: 'reader@example.test', state: 'confirmed')
+    perform_enqueued_jobs { subscribe }
+    expect(response.body).to include('Check your email')
+    expect(ActionMailer::Base.deliveries).to be_empty
+  end
+
+  it 'does not send a second confirmation right away' do
+    perform_enqueued_jobs { 2.times { subscribe } }
+    expect(ActionMailer::Base.deliveries.size).to eq(1)
+  end
+
+  it 'ignores the form when the honeypot is filled in' do
+    subscribe(website: 'https://spam.test')
+    expect(response.body).to include('Check your email')
+    expect(site.subscribers.count).to eq(0)
+    expect(enqueued_jobs).to be_empty
+  end
+
+  it 'rejects an invalid address' do
+    subscribe(email: 'nope')
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(site.subscribers.count).to eq(0)
+  end
+
+  it 'links back to the page the form was on' do
+    subscribe(return_to: 'https://blog.example.test/2026/post.html')
+    expect(response.body).to include('href="https://blog.example.test/2026/post.html"')
+  end
+
+  it 'does not link back to another site' do
+    subscribe(return_to: 'https://evil.test/')
+    expect(response.body).not_to include('evil.test')
+    expect(response.body).to include('href="https://blog.example.test"')
+  end
+
+  it 'answers 404 for an unknown site' do
+    post site_subscriptions_path('missing'), params: { email: 'reader@example.test' }
+    expect(response).to have_http_status(:not_found)
+  end
+end

@@ -1,0 +1,5 @@
+<% if return_url %>
+  <p><%= link_to "Back to #{site.name}", return_url %></p>
+<% else %>
+  <p><%= link_to "Back to #{site.name}", site.url %></p>
+<% end %>

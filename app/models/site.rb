@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+# A website whose readers can subscribe to new posts by email.
+class Site
+  include Mongoid::Document
+  include Mongoid::Timestamps
+
+  SLUG = /\A[a-z0-9][a-z0-9-]*\z/
+
+  field :slug, type: String
+  field :name, type: String
+  field :url, type: String
+  field :feed_url, type: String
+  # Origins allowed to link back from confirmation pages, e.g. https://code.dblock.org.
+  field :origins, type: Array, default: []
+
+  has_many :subscribers, dependent: :restrict_with_error
+
+  index({ slug: 1 }, unique: true)
+
+  validates :slug, presence: true, format: { with: SLUG }, uniqueness: true
+  validates :name, :url, :feed_url, presence: true
+  validate :urls_are_http
+
+  before_validation { self.origins = ([origin_of(url)] + origins.map { |o| origin_of(o) }).compact.uniq }
+
+  def to_param
+    slug
+  end
+
+  # Returns the URL when it belongs to one of the site's origins, so it can be offered as a link back.
+  def return_url(candidate)
+    candidate if candidate.present? && origins.include?(origin_of(candidate))
+  end
+
+  private
+
+  def origin_of(value)
+    uri = URI.parse(value.to_s)
+    return unless %w[http https].include?(uri.scheme) && uri.host.present?
+
+    port = uri.port == uri.default_port ? '' : ":#{uri.port}"
+    "#{uri.scheme}://#{uri.host.downcase}#{port}"
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  def urls_are_http
+    %i[url feed_url].each do |attribute|
+      errors.add(attribute, 'must be an http(s) URL') if self[attribute].present? && !origin_of(self[attribute])
+    end
+  end
+end

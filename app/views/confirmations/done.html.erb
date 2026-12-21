@@ -1,0 +1,4 @@
+<% content_for :title, "Subscribed | #{@subscriber.site.name}" %>
+<h1>You're subscribed</h1>
+<p>You'll get an email when <%= @subscriber.site.name %> publishes a new post. Every email has a link to unsubscribe.</p>
+<%= render 'shared/back', site: @subscriber.site, return_url: nil %>

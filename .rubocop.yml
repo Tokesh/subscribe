@@ -1,0 +1,30 @@
+plugins:
+  - rubocop-rails
+  - rubocop-rspec
+  - rubocop-rake
+
+AllCops:
+  NewCops: enable
+  TargetRubyVersion: 4.0
+  SuggestExtensions: false
+  Exclude:
+    - 'coverage/**/*'
+    - 'log/**/*'
+    - 'tmp/**/*'
+    - 'vendor/**/*'
+
+Style/Documentation:
+  Exclude:
+    - 'app/**/*'
+    - 'config/application.rb'
+    - 'spec/support/**/*'
+
+RSpec/MultipleExpectations:
+  Max: 5
+
+RSpec/ExampleLength:
+  Max: 10
+
+Metrics/BlockLength:
+  Exclude:
+    - 'config/environments/*.rb'

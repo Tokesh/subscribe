@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Runs a command in a Ruby 4.0 container that shares the network of the local subscribe-mongo replica set.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec docker run --rm -it --network container:subscribe-mongo \
+  -v "$PWD":/app -v subscribe-bundle:/usr/local/bundle -w /app \
+  ruby:4.0.10 "$@"

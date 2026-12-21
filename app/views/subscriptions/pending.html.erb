@@ -1,0 +1,5 @@
+<% content_for :title, "Check your email | #{@site.name}" %>
+<h1>Check your email</h1>
+<p>If the address isn't subscribed to <%= @site.name %> yet, we've sent it a link to confirm the subscription.</p>
+<p class="muted">Nothing arrived? Check your spam folder, or try again in a few minutes.</p>
+<%= render 'shared/back', site: @site, return_url: @return_url %>

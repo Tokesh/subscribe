@@ -1,0 +1,4 @@
+<% content_for :title, "Unsubscribed | #{@subscriber.site.name}" %>
+<h1>You're unsubscribed</h1>
+<p>You won't get any more emails from <%= @subscriber.site.name %>.</p>
+<%= render 'shared/back', site: @subscriber.site, return_url: nil %>

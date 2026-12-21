@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title><%= content_for(:title) || 'Subscribe' %></title>
+    <%= csrf_meta_tags %>
+    <style>
+      body { font: 18px/1.5 Georgia, serif; color: #333; max-width: 36em; margin: 4em auto; padding: 0 1em; }
+      h1 { font-size: 1.5em; }
+      button { font: inherit; padding: .4em 1.2em; cursor: pointer; }
+      .muted { color: #777; }
+    </style>
+  </head>
+  <body>
+    <%= yield %>
+  </body>
+</html>

@@ -1,0 +1,13 @@
+.bundle/
+.rspec_status
+.env
+.env.*
+!.env.example
+/coverage/
+/log/*
+!/log/.keep
+/tmp/*
+!/tmp/.keep
+/vendor/
+/config/*.key
+.DS_Store
