@@ -1,0 +1,44 @@
+# Everything on one small server: MongoDB, the app with its worker, and Caddy for HTTPS.
+# Set APP_HOST, SECRET_KEY_BASE, SMTP_* and MAIL_FROM in a .env file next to this one. See docs/deploy.md.
+services:
+  mongo:
+    image: mongo:8.0
+    command: ["--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # Initiates the single-member replica set on first start, then reports whether it is writable.
+      test: >-
+        mongosh --quiet --eval 'try { rs.status() } catch (e) { rs.initiate({_id: "rs0", members: [{_id: 0, host: "mongo:27017"}]}) }; db.hello().isWritablePrimary' | grep true
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/subscribe?replicaSet=rs0
+      RUN_WORKER_IN_WEB: "true"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_HOST: ${APP_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+volumes:
+  mongo-data:
+  caddy-data:

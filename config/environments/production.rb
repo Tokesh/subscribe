@@ -16,6 +16,9 @@ Rails.application.configure do
   config.silence_healthcheck_path = '/up'
   config.active_support.report_deprecations = false
   config.action_mailer.perform_deliveries = ENV['SMTP_ADDRESS'].present? && ENV['MAIL_FROM'].present?
+  unless config.action_mailer.perform_deliveries
+    config.after_initialize { Rails.logger.warn('SMTP_ADDRESS and MAIL_FROM are not set: no email will be sent.') }
+  end
   config.action_mailer.raise_delivery_errors = true
   config.action_mailer.delivery_method = :smtp
   config.action_mailer.smtp_settings = {

@@ -24,6 +24,12 @@ RSpec.describe Delivery do
     expect(delivery.skipped_at).to be_present
   end
 
+  it 'fails without sending when email is not configured, so the job retries' do
+    allow(ActionMailer::Base).to receive(:perform_deliveries).and_return(false)
+    expect { delivery.deliver }.to raise_error(Delivery::Unavailable)
+    expect(delivery.reload.sent_at).to be_nil
+  end
+
   it 'stays unsent when sending fails, so the job retries' do
     allow(PostMailer).to receive(:new_post).and_raise(Net::SMTPServerBusy, 'busy')
     expect { delivery.deliver }.to raise_error(Net::SMTPServerBusy)

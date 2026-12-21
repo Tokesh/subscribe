@@ -1,0 +1,14 @@
+.git
+.github
+.bundle
+.rspec_status
+.env
+.env.*
+coverage
+docs
+log/*
+spec
+tmp/*
+vendor
+docker-compose.yml
+Caddyfile

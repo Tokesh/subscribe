@@ -78,7 +78,8 @@ RSpec.describe 'Subscriptions' do
 
     it 'accepts one-click unsubscribe posted by a mail provider' do
       subscriber = create_subscriber(site: site, state: 'confirmed')
-      post unsubscribe_path(subscriber.unsubscribe_token), params: { 'List-Unsubscribe' => 'One-Click' }, headers: cross_site
+      post unsubscribe_path(subscriber.unsubscribe_token), params: { 'List-Unsubscribe' => 'One-Click' },
+                                                           headers: cross_site
       expect(subscriber.reload).to be_unsubscribed
     end
 

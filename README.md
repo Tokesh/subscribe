@@ -71,6 +71,10 @@ Run `bundle exec rake jobs:work` for a long-running worker, or `bundle exec rake
 | `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional SMTP settings; STARTTLS is enabled automatically. |
 | `FEED_POLL_MINUTES` | How often feeds are read; defaults to `15`. |
 
+## Deploying
+
+See [docs/deploy.md](docs/deploy.md) for running it on one small server with Docker Compose, or on a platform with a managed MongoDB.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

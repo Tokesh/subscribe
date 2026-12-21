@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-# Runs jobs on an interval. Claiming a run is one atomic update, so several workers never enqueue it twice.
+# Runs jobs on an interval. Documents are keyed by job class name.
+# Claiming a run is one atomic update, so several workers never enqueue it twice.
 class RecurringJob
   include Mongoid::Document
 
-  field :_id, type: String
   field :next_run_at, type: Time
 
   def self.enqueue_due(schedules = Rails.application.config.x.recurring_jobs, now: Time.current)
