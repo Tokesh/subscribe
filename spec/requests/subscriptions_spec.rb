@@ -60,6 +60,36 @@ RSpec.describe 'Subscriptions' do
     expect(response.body).to include('href="https://blog.example.test"')
   end
 
+  context 'with forgery protection, as in production' do
+    around do |example|
+      ActionController::Base.allow_forgery_protection = true
+      example.run
+    ensure
+      ActionController::Base.allow_forgery_protection = false
+    end
+
+    let(:cross_site) { { 'Origin' => 'https://blog.example.test', 'Sec-Fetch-Site' => 'cross-site' } }
+
+    it 'accepts the form posted from the site' do
+      post site_subscriptions_path(site), params: { email: 'reader@example.test' }, headers: cross_site
+      expect(response).to have_http_status(:ok)
+      expect(site.subscribers.count).to eq(1)
+    end
+
+    it 'accepts one-click unsubscribe posted by a mail provider' do
+      subscriber = create_subscriber(site: site, state: 'confirmed')
+      post unsubscribe_path(subscriber.unsubscribe_token), params: { 'List-Unsubscribe' => 'One-Click' }, headers: cross_site
+      expect(subscriber.reload).to be_unsubscribed
+    end
+
+    it 'still protects the confirm button' do
+      subscriber = create_subscriber(site: site)
+      post confirmation_path(subscriber.confirmation_token), headers: cross_site
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(subscriber.reload).to be_pending
+    end
+  end
+
   it 'answers 404 for an unknown site' do
     post site_subscriptions_path('missing'), params: { email: 'reader@example.test' }
     expect(response).to have_http_status(:not_found)
