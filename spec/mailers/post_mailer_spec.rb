@@ -19,13 +19,13 @@ RSpec.describe PostMailer do
   it 'includes the summary, a link and an unsubscribe link' do
     text = mail.text_part.body.decoded
     expect(text).to include('A short summary.', 'https://blog.example.test/new.html')
-    token = text[%r{/unsubscribe/(\S+)}, 1]
+    token = CGI.unescape(text[/unsubscribe\?token=(\S+)/, 1])
     expect(Subscriber.find_signed(token, purpose: 'unsubscribe')).to eq(subscriber)
   end
 
   it 'supports one-click unsubscribe' do
-    expect(mail['List-Unsubscribe'].value).to match(%r{\A<http://example.com/unsubscribe/\S+>\z})
+    expect(mail['List-Unsubscribe'].value).to match(%r{\A<http://example.com/unsubscribe\?token=\S+>\z})
     expect(mail['List-Unsubscribe-Post'].value).to eq('List-Unsubscribe=One-Click')
-    expect(mail['List-Id'].value).to eq('Test Blog <blog.example.com>')
+    expect(mail['List-Id'].value).to eq('<blog.example.com>')
   end
 end

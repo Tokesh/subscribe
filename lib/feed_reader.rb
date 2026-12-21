@@ -55,10 +55,17 @@ class FeedReader
     when Net::HTTPRedirection
       raise Error, 'Too many redirects' if redirects.zero?
 
-      fetch(uri + response['location'], redirects - 1)
+      fetch(redirect_target(uri, response), redirects - 1)
     else
       raise Error, "HTTP #{response.code}"
     end
+  end
+
+  def redirect_target(uri, response)
+    location = response['location']
+    raise Error, 'Redirect without a location' if location.blank?
+
+    uri + location
   end
 
   def request_for(uri)

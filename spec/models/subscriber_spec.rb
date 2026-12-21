@@ -13,6 +13,14 @@ RSpec.describe Subscriber do
     expect(site.subscribers.new(email: 'not an email')).not_to be_valid
   end
 
+  it 'accepts bare addresses only, so each inbox has one spelling' do
+    ['1<reader@example.test>', '(1)reader@example.test', 'reader@example.test(1)', 'a,reader@example.test',
+     'reader@localhost', 'reader@-example.test'].each do |email|
+      expect(site.subscribers.new(email: email)).not_to be_valid, email
+    end
+    expect(site.subscribers.new(email: "o'reader+blog@mail.example.test")).to be_valid
+  end
+
   it 'allows the same address on two sites' do
     create_subscriber(site: site, email: 'reader@example.test')
     expect(create_site.subscribers.new(email: 'reader@example.test')).to be_valid

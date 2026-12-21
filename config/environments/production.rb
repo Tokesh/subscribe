@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 Rails.application.configure do
+  # APP_HOST may list several hostnames, separated by commas; links in emails use the first.
+  app_hosts = ENV.fetch('APP_HOST', 'localhost').split(',').map(&:strip)
   config.enable_reloading = false
   config.eager_load = true
   config.consider_all_requests_local = false
@@ -23,13 +25,13 @@ Rails.application.configure do
   config.action_mailer.delivery_method = :smtp
   config.action_mailer.smtp_settings = {
     address: ENV.fetch('SMTP_ADDRESS', nil), port: ENV.fetch('SMTP_PORT', 587).to_i,
-    domain: ENV.fetch('APP_HOST', 'localhost'),
+    domain: app_hosts.first,
     user_name: ENV.fetch('SMTP_USERNAME', nil), password: ENV.fetch('SMTP_PASSWORD', nil),
     authentication: ENV['SMTP_USERNAME'].present? ? :plain : nil, enable_starttls_auto: true,
     open_timeout: 5, read_timeout: 5
   }
-  config.action_mailer.default_url_options = { host: ENV.fetch('APP_HOST', 'localhost'), protocol: 'https' }
+  config.action_mailer.default_url_options = { host: app_hosts.first, protocol: 'https' }
   config.action_dispatch.log_rescued_responses = false
-  config.hosts = ENV.fetch('APP_HOST', 'localhost').split(',')
+  config.hosts = app_hosts
   config.host_authorization = { exclude: ->(request) { request.path == '/up' } }
 end

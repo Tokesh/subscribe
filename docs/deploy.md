@@ -14,6 +14,8 @@ Subscribe is one Docker image. It needs a MongoDB replica set (a single member i
 | `ADMIN_PASSWORD` | A long random password, e.g. from `openssl rand -hex 24`, for the admin pages at `/admin` (user `admin`). Leave it unset to turn them off. |
 | `RUN_WORKER_IN_WEB` | `true` to run background jobs inside the web process, so one container does everything. |
 
+Gmail limits how many messages an account sends: [about 500 a day](https://support.google.com/mail/answer/22839) for a personal account and [2,000](https://support.google.com/a/answer/166852) for Google Workspace. Each post is one message per subscriber, and confirmation emails count too. Past the limit, emails fail and are retried later, with growing delays, so a larger list needs another SMTP provider.
+
 Without `SMTP_ADDRESS` and `MAIL_FROM`, the app runs but sends no email.
 
 ## Option 1: One Small Server

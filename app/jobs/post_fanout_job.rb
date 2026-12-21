@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Creates one delivery per confirmed subscriber. Safe to run again: existing deliveries are left alone.
+# Creates and queues one delivery per confirmed subscriber.
+# Safe to run again: it queues only the deliveries that an earlier run didn't.
 class PostFanoutJob < ApplicationJob
   queue_as :default
 
@@ -16,11 +17,11 @@ class PostFanoutJob < ApplicationJob
   private
 
   def queue_deliveries(post, subscribers)
+    existing = post.deliveries.where(:subscriber_id.in => subscribers.map(&:id)).index_by(&:subscriber_id)
     subscribers.each do |subscriber|
-      delivery = Delivery.create!(post: post, subscriber_id: subscriber.id)
-      PostDeliveryJob.perform_later(delivery.id.to_s)
+      (existing[subscriber.id] || Delivery.create!(post: post, subscriber_id: subscriber.id)).queue
     rescue Mongo::Error::OperationFailure => e
-      raise unless e.code == 11_000 # Queued by an earlier run.
+      raise unless e.code == 11_000 # Another run created it, and queues it.
     end
   end
 end

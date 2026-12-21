@@ -4,9 +4,9 @@
 class SubscriptionsController < ApplicationController
   # The form is posted from another origin and carries no CSRF token; double opt-in protects addresses instead.
   skip_forgery_protection only: :create
-  rate_limit to: 10, within: 1.minute, only: :create, with: lambda {
-    render plain: 'Too many requests, please try again later.', status: :too_many_requests
-  }
+  rate_limit to: 10, within: 1.minute, only: :create, with: :too_many_requests, name: 'minute'
+  # Well below the site's hourly ceiling, so one client can't use it up and close the form for everyone.
+  rate_limit to: 30, within: 1.hour, only: :create, with: :too_many_requests, name: 'hour'
 
   before_action :load_site, :refuse_when_busy
 
@@ -24,6 +24,10 @@ class SubscriptionsController < ApplicationController
 
   private
 
+  def too_many_requests
+    render plain: 'Too many requests, please try again later.', status: :too_many_requests
+  end
+
   def load_site
     @site = Site.find_by(slug: params[:site_id])
     @return_url = @site.return_url(params[:return_to])
@@ -37,5 +41,7 @@ class SubscriptionsController < ApplicationController
     SubscriptionMailer.confirm(@subscriber.id.to_s).deliver_later if @subscriber.request_confirmation!
   rescue Mongo::Error::OperationFailure => e
     raise unless e.code == 11_000 # A concurrent request created the same subscriber.
+  rescue Mongoid::Errors::Validations
+    raise unless @subscriber.errors.of_kind?(:email, :taken) # The same, noticed by the validation.
   end
 end

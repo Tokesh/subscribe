@@ -21,13 +21,25 @@ RSpec.describe Delivery do
     subscriber.unsubscribe!
     delivery.reload.deliver
     expect(ActionMailer::Base.deliveries).to be_empty
-    expect(delivery.skipped_at).to be_present
+    expect(delivery).to have_attributes(skipped_at: be_present, skip_reason: 'unsubscribed')
   end
 
   it 'fails without sending when email is not configured, so the job retries' do
     allow(ActionMailer::Base).to receive(:perform_deliveries).and_return(false)
     expect { delivery.deliver }.to raise_error(Delivery::Unavailable)
     expect(delivery.reload.sent_at).to be_nil
+  end
+
+  it 'gives up on an address that the server refuses for good' do
+    allow(PostMailer).to receive(:new_post).and_raise(Net::SMTPFatalError, '550-5.1.1 No such user')
+    delivery.deliver
+    expect(delivery.reload).to have_attributes(sent_at: nil, skip_reason: 'rejected')
+  end
+
+  it 'retries when the account is over its sending limit' do
+    allow(PostMailer).to receive(:new_post).and_raise(Net::SMTPFatalError, '550-5.4.5 Daily sending limit exceeded')
+    expect { delivery.deliver }.to raise_error(Net::SMTPFatalError)
+    expect(delivery.reload.skipped_at).to be_nil
   end
 
   it 'stays unsent when sending fails, so the job retries' do

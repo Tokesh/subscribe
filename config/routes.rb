@@ -7,10 +7,11 @@ Rails.application.routes.draw do
     resources :subscriptions, only: :create
   end
 
-  get 'confirm/:token' => 'confirmations#show', as: :confirmation
-  post 'confirm/:token' => 'confirmations#create'
-  get 'unsubscribe/:token' => 'unsubscribes#show', as: :unsubscribe
-  post 'unsubscribe/:token' => 'unsubscribes#create'
+  # The token goes in the query string, which is filtered in logs; paths are not.
+  get 'confirm' => 'confirmations#show', as: :confirmation
+  post 'confirm' => 'confirmations#create'
+  get 'unsubscribe' => 'unsubscribes#show', as: :unsubscribe
+  post 'unsubscribe' => 'unsubscribes#create'
 
   namespace :admin do
     root 'sites#index'

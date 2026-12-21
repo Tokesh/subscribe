@@ -26,6 +26,18 @@ RSpec.describe PostFanoutJob do
     expect(PostDeliveryJob).to have_been_enqueued.once
   end
 
+  it 'queues deliveries that an interrupted run created but did not queue' do
+    2.times { create_subscriber(site: site, state: 'confirmed') }
+    calls = 0
+    allow(PostDeliveryJob).to receive(:perform_later).and_wrap_original do |original, *args|
+      (calls += 1) == 1 ? raise(Mongo::Error::SocketError, 'down') : original.call(*args)
+    end
+    expect { described_class.perform_now(post.id.to_s) }.to raise_error(Mongo::Error::SocketError)
+    described_class.perform_now(post.id.to_s)
+    expect(post.deliveries.count).to eq(2)
+    expect(PostDeliveryJob).to have_been_enqueued.twice
+  end
+
   it 'does nothing for a skipped post' do
     post.update!(state: 'skipped')
     create_subscriber(site: site, state: 'confirmed')

@@ -6,7 +6,10 @@ class Subscriber
   include Mongoid::Timestamps
 
   STATES = %w[pending confirmed unsubscribed].freeze
-  EMAIL = /\A[^@\s]+@[^@\s]+\.[^@\s]+\z/
+  # A bare address with a domain name. Display names and comments, such as `1<a@example.com>`, are refused:
+  # mail to them goes to the same inbox, which would get around the limits on confirmation emails below.
+  DOMAIN_LABEL = /[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/
+  EMAIL = %r{\A[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:#{DOMAIN_LABEL}\.)+#{DOMAIN_LABEL}\z}
   # Limits on confirmation emails to one address, so the form can't be used to flood an inbox.
   CONFIRMATION_INTERVAL = 5.minutes
   MAX_CONFIRMATIONS = 4
@@ -26,12 +29,14 @@ class Subscriber
 
   index({ site_id: 1, email: 1 }, unique: true)
   index({ site_id: 1, state: 1 })
-  index({ site_id: 1, confirmation_sent_at: 1 })
   index({ state: 1, confirmation_sent_at: 1 })
 
   validates :email, presence: true, length: { maximum: 254 }, format: { with: EMAIL }
   validates :email, uniqueness: { scope: :site_id }
   validates :state, inclusion: { in: STATES }
+
+  # Counts towards the site's hourly ceiling.
+  after_save -> { ConfirmationRecord.create!(site_id: site_id) }, if: :confirmation_count_increased?
 
   scope :confirmed, -> { where(state: 'confirmed') }
   scope :expired_pending, -> { where(state: 'pending', :confirmation_sent_at.lt => PENDING_RETENTION.ago) }
@@ -99,5 +104,11 @@ class Subscriber
 
   STATES.each do |value|
     define_method(:"#{value}?") { state == value }
+  end
+
+  private
+
+  def confirmation_count_increased?
+    confirmation_count.positive? && previous_changes.key?('confirmation_sent_at')
   end
 end

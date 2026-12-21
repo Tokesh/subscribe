@@ -1,4 +1,4 @@
 <% content_for :title, "Unsubscribe | #{@subscriber.site.name}" %>
 <h1>Unsubscribe</h1>
 <p>Stop sending new posts from <%= @subscriber.site.name %> to <strong><%= @subscriber.email %></strong>?</p>
-<%= button_to 'Unsubscribe', unsubscribe_path(params[:token]) %>
+<%= button_to 'Unsubscribe', unsubscribe_path(token: params[:token]) %>

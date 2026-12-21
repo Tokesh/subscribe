@@ -46,6 +46,44 @@ RSpec.describe FeedCheck do
     expect(site.posts.find_by(entry_id: 'https://blog.example.test/draft').state).to eq('pending')
   end
 
+  it 'does not email known posts again when their ids change' do
+    site.update!(baseline_at: 1.month.ago)
+    published = 1.day.ago.change(usec: 0)
+    site.posts.create!(entry_id: 'https://old.example.test/a', title: 'Post a', url: 'https://old.example.test/a.html',
+                       state: 'sent', published_at: published)
+    stub_feed(atom_feed(atom_entry(id: 'a', published: published.iso8601)))
+    check
+    expect(site.posts.find_by(entry_id: 'https://blog.example.test/a').state).to eq('skipped')
+    expect(enqueued_jobs).to be_empty
+  end
+
+  it 'emails only the latest entries when many are new at once' do
+    site.update!(baseline_at: 1.month.ago)
+    stub_feed(atom_feed(*(1..7).map { |n| atom_entry(id: n.to_s, published: n.days.ago.iso8601) }))
+    check
+    expect(site.posts.where(state: 'pending').pluck(:title)).to match_array((1..5).map { |n| "Post #{n}" })
+    expect(PostFanoutJob).to have_been_enqueued.exactly(5).times
+  end
+
+  it 'queues a post on a later check when queueing it failed' do
+    site.update!(baseline_at: 1.day.ago)
+    stub_feed(atom_feed(atom_entry(id: 'new', published: Time.current.iso8601)))
+    allow(PostFanoutJob).to receive(:perform_later).and_raise(Mongo::Error::SocketError, 'down')
+    check
+    expect(site.feed_error).to include('SocketError')
+    allow(PostFanoutJob).to receive(:perform_later).and_call_original
+    travel(15.minutes) { 2.times { check } }
+    expect(PostFanoutJob).to have_been_enqueued.once
+  end
+
+  it 'treats a first read that failed halfway as a first read again' do
+    stub_feed(atom_feed(atom_entry(id: 'a', published: 1.hour.ago.iso8601)))
+    allow(site.posts).to receive(:create!).and_raise(Mongo::Error::SocketError, 'down')
+    described_class.new(site).run
+    described_class.new(Site.find(site.id)).run
+    expect(Post.pluck(:state)).to eq(['skipped'])
+  end
+
   it 'does not record an entry twice' do
     stub_feed(atom_feed(atom_entry(id: 'old')))
     2.times { check }

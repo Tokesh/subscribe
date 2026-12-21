@@ -31,6 +31,7 @@ class Site
   validate :urls_are_http
 
   before_validation { self.origins = ([origin_of(url)] + origins.map { |o| origin_of(o) }).compact.uniq }
+  before_update :restart_feed, if: :feed_url_changed?
 
   def to_param
     slug
@@ -52,7 +53,7 @@ class Site
   end
 
   def confirmation_quota_reached?
-    subscribers.where(:confirmation_sent_at.gte => 1.hour.ago).count >= self.class.confirmations_per_hour
+    ConfirmationRecord.where(site_id: id, :requested_at.gte => 1.hour.ago).count >= self.class.confirmations_per_hour
   end
 
   # Returns the URL when it belongs to one of the site's origins, so it can be offered as a link back.
@@ -61,6 +62,11 @@ class Site
   end
 
   private
+
+  # Another feed may list the same posts under other IDs: read it like a new site's, without emailing its entries.
+  def restart_feed
+    assign_attributes(baseline_at: nil, feed_etag: nil, feed_last_modified: nil, feed_error: nil)
+  end
 
   def origin_of(value)
     uri = URI.parse(value.to_s)

@@ -5,7 +5,7 @@ class PostMailer < ApplicationMailer
     delivery = Delivery.find(delivery_id)
     @post = delivery.post
     @site = @post.site
-    @unsubscribe_url = unsubscribe_url(delivery.subscriber.unsubscribe_token)
+    @unsubscribe_url = unsubscribe_url(token: delivery.subscriber.unsubscribe_token)
     list_headers
     mail(to: delivery.subscriber.email, from: from_site(@site), subject: @post.title)
   end
@@ -16,6 +16,6 @@ class PostMailer < ApplicationMailer
   def list_headers
     headers['List-Unsubscribe'] = "<#{@unsubscribe_url}>"
     headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'
-    headers['List-Id'] = "#{@site.name} <#{@site.slug}.#{default_url_options[:host]}>"
+    headers['List-Id'] = "<#{@site.slug}.#{default_url_options[:host]}>"
   end
 end

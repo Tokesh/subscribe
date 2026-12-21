@@ -21,7 +21,7 @@ RSpec.describe 'Subscriptions' do
     mail = ActionMailer::Base.deliveries.last
     expect(mail.to).to eq(['reader@example.test'])
     expect(mail.subject).to eq('Confirm your subscription to Test Blog')
-    expect(mail.text_part.body.decoded).to match(%r{http://example.com/confirm/\S+})
+    expect(mail.text_part.body.decoded).to match(%r{http://example.com/confirm\?token=\S+})
   end
 
   it 'answers the same for an address that is already confirmed, without sending email' do
@@ -38,7 +38,7 @@ RSpec.describe 'Subscriptions' do
 
   it 'refuses new sign-ups once the site reaches its hourly ceiling' do
     stub_const('ENV', ENV.to_h.merge('CONFIRMATIONS_PER_HOUR' => '1'))
-    create_subscriber(site: site, confirmation_sent_at: 1.minute.ago)
+    ConfirmationRecord.create!(site: site)
     perform_enqueued_jobs { subscribe }
     expect(response).to have_http_status(:too_many_requests)
     expect(response.body).to include('Try again later')
@@ -50,6 +50,24 @@ RSpec.describe 'Subscriptions' do
     expect(response.body).to include('Check your email')
     expect(site.subscribers.count).to eq(0)
     expect(enqueued_jobs).to be_empty
+  end
+
+  it 'refuses a client past its hourly limit' do
+    allow(SubscriptionsController.cache_store).to receive(:increment) { |key, *| key.include?(':hour:') ? 31 : 1 }
+    subscribe
+    expect(response).to have_http_status(:too_many_requests)
+    expect(site.subscribers.count).to eq(0)
+  end
+
+  it 'answers normally when a concurrent request creates the same subscriber' do
+    allow(SubscriptionMailer).to receive(:confirm)
+    allow_any_instance_of(Subscriber).to receive(:request_confirmation!).and_wrap_original do |original| # rubocop:disable RSpec/AnyInstance
+      Subscriber.collection.insert_one(site_id: site.id, email: 'reader@example.test', state: 'pending')
+      original.call
+    end
+    subscribe
+    expect(response).to have_http_status(:ok)
+    expect(SubscriptionMailer).not_to have_received(:confirm)
   end
 
   it 'rejects an invalid address' do
@@ -87,14 +105,14 @@ RSpec.describe 'Subscriptions' do
 
     it 'accepts one-click unsubscribe posted by a mail provider' do
       subscriber = create_subscriber(site: site, state: 'confirmed')
-      post unsubscribe_path(subscriber.unsubscribe_token), params: { 'List-Unsubscribe' => 'One-Click' },
-                                                           headers: cross_site
+      post unsubscribe_path(token: subscriber.unsubscribe_token), headers: cross_site,
+                                                                  params: { 'List-Unsubscribe' => 'One-Click' }
       expect(subscriber.reload).to be_unsubscribed
     end
 
     it 'still protects the confirm button' do
       subscriber = create_subscriber(site: site)
-      post confirmation_path(subscriber.confirmation_token), headers: cross_site
+      post confirmation_path(token: subscriber.confirmation_token), headers: cross_site
       expect(response).to have_http_status(:unprocessable_content)
       expect(subscriber.reload).to be_pending
     end

@@ -16,6 +16,6 @@ class UnsubscribesController < ApplicationController
 
   def load_subscriber
     @subscriber = Subscriber.find_signed(params[:token], purpose: 'unsubscribe')
-    raise Mongoid::Errors::DocumentNotFound.new(Subscriber, params[:token]) unless @subscriber
+    not_found unless @subscriber
   end
 end
