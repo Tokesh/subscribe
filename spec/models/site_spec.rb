@@ -40,4 +40,23 @@ RSpec.describe Site do
       expect(site.return_url('javascript://blog.example.test/%0aalert(1)')).to be_nil
     end
   end
+
+  describe '#confirmation_quota_reached?' do
+    let(:site) { create_site }
+
+    it 'counts confirmation emails sent in the last hour' do
+      stub_const('ENV', ENV.to_h.merge('CONFIRMATIONS_PER_HOUR' => '2'))
+      create_subscriber(site: site, confirmation_sent_at: 2.hours.ago)
+      create_subscriber(site: site, confirmation_sent_at: 1.minute.ago)
+      expect(site.confirmation_quota_reached?).to be(false)
+      create_subscriber(site: site, confirmation_sent_at: 1.minute.ago)
+      expect(site.confirmation_quota_reached?).to be(true)
+    end
+  end
+
+  it 'reads origins one per line' do
+    site = described_class.new(url: 'https://blog.example.test', origins_text: "https://www.example.test\n\nhttp://example.test:8080")
+    site.valid?
+    expect(site.origins).to eq(%w[https://blog.example.test https://www.example.test http://example.test:8080])
+  end
 end

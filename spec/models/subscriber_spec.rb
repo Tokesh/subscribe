@@ -31,8 +31,15 @@ RSpec.describe Subscriber do
     end
 
     it 'sends again after the interval' do
-      subscriber = create_subscriber(site: site, confirmation_sent_at: 11.minutes.ago)
+      subscriber = create_subscriber(site: site, confirmation_sent_at: 6.minutes.ago, confirmation_count: 1)
       expect(subscriber.request_confirmation!).to be(true)
+      expect(subscriber.reload.confirmation_count).to eq(2)
+    end
+
+    it 'stops after the maximum number of confirmation emails' do
+      subscriber = create_subscriber(site: site, confirmation_sent_at: 1.day.ago,
+                                     confirmation_count: Subscriber::MAX_CONFIRMATIONS)
+      expect(subscriber.request_confirmation!).to be(false)
     end
 
     it 'does nothing for a confirmed subscriber' do
@@ -42,9 +49,29 @@ RSpec.describe Subscriber do
     end
 
     it 'restarts the opt-in for an unsubscribed address' do
-      subscriber = create_subscriber(site: site, state: 'unsubscribed', confirmation_sent_at: 1.minute.ago)
+      subscriber = create_subscriber(site: site, state: 'unsubscribed', confirmation_sent_at: 1.minute.ago,
+                                     confirmation_count: Subscriber::MAX_CONFIRMATIONS)
       expect(subscriber.request_confirmation!).to be(true)
-      expect(subscriber.reload).to be_pending
+      expect(subscriber.reload).to have_attributes(state: 'pending', confirmation_count: 1)
+    end
+  end
+
+  describe '.delete_expired_pending' do
+    it 'deletes addresses that never confirmed, with their deliveries' do
+      expired = create_subscriber(site: site, confirmation_sent_at: 31.days.ago)
+      post = site.posts.create!(entry_id: '1', title: 'Post', url: 'https://blog.example.test/1')
+      Delivery.create!(post: post, subscriber: expired)
+      expect(described_class.delete_expired_pending).to eq(1)
+      expect(described_class.where(id: expired.id)).not_to exist
+      expect(Delivery.count).to eq(0)
+    end
+
+    it 'keeps recent pending, confirmed and unsubscribed addresses' do
+      kept = [create_subscriber(site: site, confirmation_sent_at: 29.days.ago),
+              create_subscriber(site: site, state: 'confirmed', confirmation_sent_at: 60.days.ago),
+              create_subscriber(site: site, state: 'unsubscribed', confirmation_sent_at: 60.days.ago)]
+      expect(described_class.delete_expired_pending).to eq(0)
+      expect(described_class.count).to eq(kept.size)
     end
   end
 
@@ -61,7 +88,7 @@ RSpec.describe Subscriber do
 
     it 'expires confirmation tokens' do
       token = subscriber.confirmation_token
-      travel 8.days do
+      travel 4.days do
         expect(described_class.find_signed(token, purpose: 'confirmation')).to be_nil
       end
     end

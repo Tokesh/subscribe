@@ -8,11 +8,10 @@ class SubscriptionsController < ApplicationController
     render plain: 'Too many requests, please try again later.', status: :too_many_requests
   }
 
-  before_action :load_site
+  before_action :load_site, :refuse_when_busy
 
   # Responds the same way whatever the address's state, so the form doesn't reveal who is subscribed.
   def create
-    @return_url = @site.return_url(params[:return_to])
     # A honeypot field people don't see; bots fill it in.
     return render :pending if params[:website].present?
 
@@ -27,6 +26,11 @@ class SubscriptionsController < ApplicationController
 
   def load_site
     @site = Site.find_by(slug: params[:site_id])
+    @return_url = @site.return_url(params[:return_to])
+  end
+
+  def refuse_when_busy
+    render :busy, status: :too_many_requests if @site.confirmation_quota_reached?
   end
 
   def subscribe

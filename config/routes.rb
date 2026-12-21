@@ -11,4 +11,12 @@ Rails.application.routes.draw do
   post 'confirm/:token' => 'confirmations#create'
   get 'unsubscribe/:token' => 'unsubscribes#show', as: :unsubscribe
   post 'unsubscribe/:token' => 'unsubscribes#create'
+
+  namespace :admin do
+    root 'sites#index'
+    resources :sites, except: :destroy do
+      post :check, on: :member
+      resources :subscribers, only: %i[index destroy]
+    end
+  end
 end

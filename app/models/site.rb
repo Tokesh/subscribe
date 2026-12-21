@@ -36,6 +36,25 @@ class Site
     slug
   end
 
+  # The origins one per line, for the admin form.
+  def origins_text
+    origins.join("\n")
+  end
+
+  def origins_text=(value)
+    self.origins = value.to_s.split(/[\s,]+/).reject(&:empty?)
+  end
+
+  # A ceiling on confirmation emails per site and hour, set above the busiest real hour.
+  # It stops a flood of sign-ups for many addresses, from many IPs, from hurting the sender's reputation.
+  def self.confirmations_per_hour
+    ENV.fetch('CONFIRMATIONS_PER_HOUR', 100).to_i
+  end
+
+  def confirmation_quota_reached?
+    subscribers.where(:confirmation_sent_at.gte => 1.hour.ago).count >= self.class.confirmations_per_hour
+  end
+
   # Returns the URL when it belongs to one of the site's origins, so it can be offered as a link back.
   def return_url(candidate)
     candidate if candidate.present? && origins.include?(origin_of(candidate))

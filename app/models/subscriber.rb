@@ -7,26 +7,34 @@ class Subscriber
 
   STATES = %w[pending confirmed unsubscribed].freeze
   EMAIL = /\A[^@\s]+@[^@\s]+\.[^@\s]+\z/
-  # A pending address is not sent another confirmation sooner than this, so the form can't be used to flood an inbox.
-  CONFIRMATION_INTERVAL = 10.minutes
-  CONFIRMATION_LIFETIME = 7.days
+  # Limits on confirmation emails to one address, so the form can't be used to flood an inbox.
+  CONFIRMATION_INTERVAL = 5.minutes
+  MAX_CONFIRMATIONS = 4
+  CONFIRMATION_LIFETIME = 3.days
+  # Addresses that never confirmed are deleted this long after their last confirmation email.
+  PENDING_RETENTION = 30.days
 
   field :email, type: String
   field :state, type: String, default: 'pending'
   field :confirmation_sent_at, type: Time
+  field :confirmation_count, type: Integer, default: 0
   field :confirmed_at, type: Time
   field :unsubscribed_at, type: Time
 
   belongs_to :site
+  has_many :deliveries, dependent: :delete_all
 
   index({ site_id: 1, email: 1 }, unique: true)
   index({ site_id: 1, state: 1 })
+  index({ site_id: 1, confirmation_sent_at: 1 })
+  index({ state: 1, confirmation_sent_at: 1 })
 
   validates :email, presence: true, length: { maximum: 254 }, format: { with: EMAIL }
   validates :email, uniqueness: { scope: :site_id }
   validates :state, inclusion: { in: STATES }
 
   scope :confirmed, -> { where(state: 'confirmed') }
+  scope :expired_pending, -> { where(state: 'pending', :confirmation_sent_at.lt => PENDING_RETENTION.ago) }
 
   def self.normalize_email(value)
     value.to_s.strip.downcase
@@ -37,6 +45,17 @@ class Subscriber
     where(id: id).first if id
   end
 
+  # Deletes addresses that never confirmed, with any deliveries left from an earlier subscription.
+  # Returns how many were deleted. An address confirmed in the meantime is kept.
+  def self.delete_expired_pending
+    expired_pending.only(:_id).each_slice(500).sum do |batch|
+      ids = batch.map(&:id)
+      deleted = expired_pending.where(:_id.in => ids).delete_all
+      Delivery.where(:subscriber_id.in => ids - where(:_id.in => ids).pluck(:_id)).delete_all
+      deleted
+    end
+  end
+
   def email=(value)
     super(self.class.normalize_email(value))
   end
@@ -44,10 +63,12 @@ class Subscriber
   # Starts or restarts the double opt-in. Returns true when a confirmation email should be sent.
   def request_confirmation!
     return false if confirmed?
-    return false if pending? && persisted? && confirmation_sent_at&.after?(CONFIRMATION_INTERVAL.ago)
+    return false if pending? && persisted? && !confirmation_allowed?
 
+    self.confirmation_count = 0 unless pending? && persisted?
     self.state = 'pending'
     self.confirmation_sent_at = Time.current
+    self.confirmation_count += 1
     save!
   end
 
@@ -70,6 +91,10 @@ class Subscriber
 
   def unsubscribe_token
     Rails.application.message_verifier('subscriber-unsubscribe').generate(id.to_s)
+  end
+
+  def confirmation_allowed?
+    confirmation_count < MAX_CONFIRMATIONS && !confirmation_sent_at&.after?(CONFIRMATION_INTERVAL.ago)
   end
 
   STATES.each do |value|

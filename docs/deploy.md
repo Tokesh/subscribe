@@ -11,6 +11,7 @@ Subscribe is one Docker image. It needs a MongoDB replica set (a single member i
 | `MONGODB_URI` | A replica set connection string. Don't set `directConnection=true`. |
 | `SMTP_ADDRESS`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | The SMTP account. For Gmail: `smtp.gmail.com`, `587`, the address, and an [app password](https://support.google.com/accounts/answer/185833). |
 | `MAIL_FROM` | The sender address, which must belong to the SMTP account. Emails show the site's name as the sender name. |
+| `ADMIN_PASSWORD` | A long random password, e.g. from `openssl rand -hex 24`, for the admin pages at `/admin` (user `admin`). Leave it unset to turn them off. |
 | `RUN_WORKER_IN_WEB` | `true` to run background jobs inside the web process, so one container does everything. |
 
 Without `SMTP_ADDRESS` and `MAIL_FROM`, the app runs but sends no email.
@@ -22,7 +23,7 @@ Without `SMTP_ADDRESS` and `MAIL_FROM`, the app runs but sends no email.
 1. Point a DNS record for `APP_HOST` at the server.
 2. Copy the repository to the server and create `.env` with the variables above, except `MONGODB_URI` and `RUN_WORKER_IN_WEB`, which `docker-compose.yml` sets.
 3. Run `docker compose up -d --build`.
-4. Add a site: `docker compose exec app bin/rails runner 'Site.create!(slug: "blog", name: "My Blog", url: "https://blog.example.com", feed_url: "https://blog.example.com/feed.xml")'`.
+4. Add a site at `https://APP_HOST/admin`.
 
 Back up the `mongo-data` volume, for example with `docker compose exec mongo mongodump --archive > backup.archive`.
 
@@ -38,5 +39,5 @@ The container creates MongoDB indexes when it starts, so the database user needs
 ## After Deploying
 
 1. Open `https://APP_HOST/up`: it answers `200` when the app is running.
-2. Add the site as above. The first feed read, within 15 minutes, records the posts already published without emailing them.
+2. Add the site at `/admin`, which also shows the `subscribe` settings for the site's `_config.yml`. The first feed read, within 15 minutes, records the posts already published without emailing them.
 3. Subscribe with your own address from the site's form, confirm, and check that the next post arrives.

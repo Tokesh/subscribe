@@ -1,0 +1,45 @@
+<% content_for :title, @site.name %>
+<h1><%= @site.name %></h1>
+<p>
+  <%= link_to 'Edit', edit_admin_site_path(@site) %>
+  <%= button_to 'Check feed now', check_admin_site_path(@site), form_class: 'inline' %>
+</p>
+
+<table>
+  <tr><th>Slug</th><td><%= @site.slug %></td></tr>
+  <tr><th>Site</th><td><%= link_to @site.url, @site.url %></td></tr>
+  <tr><th>Feed</th><td><%= link_to @site.feed_url, @site.feed_url %></td></tr>
+  <tr><th>Origins</th><td><%= @site.origins.join(', ') %></td></tr>
+  <tr><th>Subscribers</th><td>
+    <% @counts.each do |state, count| %>
+      <%= link_to "#{count} #{state}", admin_site_subscribers_path(@site, state: state) %><br>
+    <% end %>
+  </td></tr>
+  <tr><th>Feed checked</th><td>
+    <%= admin_time(@site.feed_checked_at) %>
+    <% if @site.feed_error %><div class="error"><%= @site.feed_error %></div><% end %>
+  </td></tr>
+</table>
+
+<h2>Jekyll configuration</h2>
+<pre>subscribe:
+  url: <%= request.base_url %>
+  site: <%= @site.slug %></pre>
+
+<h2>Recent posts</h2>
+<% if @posts.empty? %>
+  <p class="muted">The feed hasn't been read yet.</p>
+<% else %>
+  <table>
+    <tr><th>Published</th><th>Title</th><th>State</th><th>Emails sent</th></tr>
+    <% @posts.each do |post| %>
+      <% counts = @deliveries.fetch(post.id, { total: 0, sent: 0 }) %>
+      <tr>
+        <td><%= admin_time(post.published_at) %></td>
+        <td><%= link_to post.title, post.url %></td>
+        <td><%= post.state %></td>
+        <td><%= post.state == 'skipped' ? '—' : "#{counts[:sent]} of #{counts[:total]}" %></td>
+      </tr>
+    <% end %>
+  </table>
+<% end %>

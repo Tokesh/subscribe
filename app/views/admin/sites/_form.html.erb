@@ -1,0 +1,21 @@
+<%= form_with model: @site, url: @site.persisted? ? admin_site_path(@site) : admin_sites_path do |form| %>
+  <% if @site.errors.any? %>
+    <div class="errors"><% @site.errors.full_messages.each do |message| %><div><%= message %></div><% end %></div>
+  <% end %>
+  <% unless @site.persisted? %>
+    <%= form.label :slug %>
+    <%= form.text_field :slug, required: true, pattern: '[a-z0-9][a-z0-9\-]*' %>
+    <div class="muted">Lowercase letters, digits and dashes, e.g. <code>blog</code>. It can't be changed later.</div>
+  <% end %>
+  <%= form.label :name %>
+  <%= form.text_field :name, required: true %>
+  <div class="muted">Shown as the sender name and in emails.</div>
+  <%= form.label :url, 'Site URL' %>
+  <%= form.url_field :url, required: true %>
+  <%= form.label :feed_url, 'Feed URL' %>
+  <%= form.url_field :feed_url, required: true %>
+  <%= form.label :origins_text, 'Other origins' %>
+  <%= form.text_area :origins_text, rows: 3 %>
+  <div class="muted">One per line, e.g. <code>https://www.example.com</code>. Pages there may link back from confirmation pages. The site URL's origin is always included.</div>
+  <p><%= form.submit @site.persisted? ? 'Save' : 'Add site' %></p>
+<% end %>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title><%= content_for(:title) || 'Admin' %> | Subscribe</title>
+    <%= csrf_meta_tags %>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; color: #222; max-width: 64em; margin: 2em auto; padding: 0 1em; }
+      nav { margin-bottom: 1.5em; } nav a { margin-right: 1em; }
+      h1 { font-size: 1.5em; } h2 { font-size: 1.15em; margin-top: 2em; }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { text-align: left; padding: .35em .6em; border-bottom: 1px solid #ddd; vertical-align: top; }
+      th { font-weight: 600; background: #f6f6f6; }
+      label { display: block; margin-top: 1em; font-weight: 600; }
+      input[type=text], input[type=url], input[type=search], textarea { font: inherit; width: 100%; max-width: 32em; padding: .3em; }
+      button, .button { font: inherit; padding: .3em 1em; cursor: pointer; }
+      form.inline { display: inline; }
+      .notice { background: #e9f7ec; padding: .5em 1em; } .alert, .errors { background: #fdecea; padding: .5em 1em; }
+      .muted { color: #777; } .error { color: #b00020; }
+      pre { background: #f6f6f6; padding: .6em; overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <nav><%= link_to 'Sites', admin_root_path %><%= link_to 'Add site', new_admin_site_path %></nav>
+    <% if notice %><p class="notice"><%= notice %></p><% end %>
+    <% if alert %><p class="alert"><%= alert %></p><% end %>
+    <%= yield %>
+  </body>
+</html>

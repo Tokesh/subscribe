@@ -19,6 +19,10 @@ Style/Documentation:
     - 'config/application.rb'
     - 'spec/support/**/*'
 
+# One language, with texts in views and controllers.
+Rails/I18nLocaleTexts:
+  Enabled: false
+
 RSpec/MultipleExpectations:
   Max: 5
 

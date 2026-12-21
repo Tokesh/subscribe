@@ -24,7 +24,7 @@ bin/setup
 bundle exec rake
 ```
 
-Add a site:
+Add a site at `/admin` (run the server with `ADMIN_PASSWORD` set), or from the console:
 
 ```sh
 bin/rails runner 'Site.create!(slug: "blog", name: "My Blog", url: "https://blog.example.com", feed_url: "https://blog.example.com/feed.xml")'
@@ -49,6 +49,21 @@ Post a form to `/sites/:slug/subscriptions` from any page of the site:
 
 The `website` field is a honeypot and must stay empty. `return_to` adds a link back to the page, and is ignored unless it belongs to one of the site's `origins`.
 
+## Limits on Sign-Ups
+
+The form needs no CAPTCHA, so these limits keep it from being used to flood someone's inbox or hurt the sender's reputation:
+
+- Each address gets at most 4 confirmation emails, at least 5 minutes apart. A confirmation link works for 3 days.
+- Addresses that never confirm are deleted 30 days after their last confirmation email, by a daily job.
+- Each site sends at most `CONFIRMATIONS_PER_HOUR` confirmation emails an hour (100 by default); past that, the form asks people to try again later. Set it above the site's busiest real hour.
+- Each IP can post the form 10 times a minute.
+
+## Admin
+
+Set `ADMIN_PASSWORD` to enable the admin pages at `/admin`, behind HTTP basic authentication (user `admin`, or `ADMIN_USERNAME`). Use a long random password, e.g. from `openssl rand -hex 24`; without one, `/admin` answers 404.
+
+The admin pages add and edit sites, show subscriber counts, recent posts with how many emails were sent, the last feed check and failed background jobs. Subscribers can be filtered, searched, exported as CSV, and deleted for good, for example when someone asks to be forgotten.
+
 ## How Posts Are Sent
 
 The worker reads every site's feed every 15 minutes, using conditional GET so an unchanged feed costs one small request. Atom and RSS are supported.
@@ -70,6 +85,8 @@ Run `bundle exec rake jobs:work` for a long-running worker, or `bundle exec rake
 | `SMTP_ADDRESS`, `MAIL_FROM` | Enable email in production. |
 | `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional SMTP settings; STARTTLS is enabled automatically. |
 | `FEED_POLL_MINUTES` | How often feeds are read; defaults to `15`. |
+| `CONFIRMATIONS_PER_HOUR` | Ceiling on confirmation emails per site and hour; defaults to `100`. |
+| `ADMIN_PASSWORD`, `ADMIN_USERNAME` | Enable the admin pages; the user defaults to `admin`. |
 
 ## Deploying
 

@@ -36,6 +36,15 @@ RSpec.describe 'Subscriptions' do
     expect(ActionMailer::Base.deliveries.size).to eq(1)
   end
 
+  it 'refuses new sign-ups once the site reaches its hourly ceiling' do
+    stub_const('ENV', ENV.to_h.merge('CONFIRMATIONS_PER_HOUR' => '1'))
+    create_subscriber(site: site, confirmation_sent_at: 1.minute.ago)
+    perform_enqueued_jobs { subscribe }
+    expect(response).to have_http_status(:too_many_requests)
+    expect(response.body).to include('Try again later')
+    expect(ActionMailer::Base.deliveries).to be_empty
+  end
+
   it 'ignores the form when the honeypot is filled in' do
     subscribe(website: 'https://spam.test')
     expect(response.body).to include('Check your email')

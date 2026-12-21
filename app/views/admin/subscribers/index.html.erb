@@ -1,0 +1,41 @@
+<% content_for :title, "Subscribers | #{@site.name}" %>
+<h1><%= link_to @site.name, admin_site_path(@site) %>: subscribers</h1>
+
+<p>
+  <%= link_to 'All', admin_site_subscribers_path(@site, q: params[:q]) %>
+  <% Subscriber::STATES.each do |state| %>
+    · <%= link_to state.capitalize, admin_site_subscribers_path(@site, state: state, q: params[:q]) %>
+  <% end %>
+</p>
+<%= form_with url: admin_site_subscribers_path(@site), method: :get do |form| %>
+  <%= hidden_field_tag :state, params[:state] if params[:state].present? %>
+  <%= form.search_field :q, value: params[:q], placeholder: 'Find an address' %>
+  <%= form.submit 'Search', name: nil %>
+  <%= link_to 'Export CSV', admin_site_subscribers_path(@site, format: :csv, state: params[:state], q: params[:q]) %>
+<% end %>
+
+<% if @subscribers.empty? %>
+  <p class="muted">No subscribers.</p>
+<% else %>
+  <table>
+    <tr><th>Email</th><th>State</th><th>Subscribed</th><th>Confirmed</th><th></th></tr>
+    <% @subscribers.each do |subscriber| %>
+      <tr>
+        <td><%= subscriber.email %></td>
+        <td><%= subscriber.state %></td>
+        <td><%= admin_time(subscriber.created_at) %></td>
+        <td><%= admin_time(subscriber.confirmed_at) %></td>
+        <td>
+          <%= button_to 'Delete', admin_site_subscriber_path(@site, subscriber, state: params[:state], q: params[:q]),
+                        method: :delete, form_class: 'inline',
+                        form: { onsubmit: "return confirm('Delete #{j subscriber.email}? This cannot be undone.')" } %>
+        </td>
+      </tr>
+    <% end %>
+  </table>
+<% end %>
+
+<p>
+  <% if @page > 1 %><%= link_to 'Previous', admin_site_subscribers_path(@site, state: params[:state], q: params[:q], page: @page - 1) %><% end %>
+  <% if @next_page %><%= link_to 'Next', admin_site_subscribers_path(@site, state: params[:state], q: params[:q], page: @page + 1) %><% end %>
+</p>

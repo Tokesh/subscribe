@@ -1,0 +1,4 @@
+<% content_for :title, "Try again later | #{@site.name}" %>
+<h1>Try again later</h1>
+<p>There have been too many sign-ups for <%= @site.name %> in the last hour. Please try again in an hour.</p>
+<%= render 'shared/back', site: @site, return_url: @return_url %>
