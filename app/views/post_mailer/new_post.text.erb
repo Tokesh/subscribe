@@ -1,0 +1,9 @@
+<%= @post.title %>
+
+<% if @post.summary.present? %><%= @post.summary %>
+
+<% end %>Read the post: <%= @post.url %>
+
+--
+You're getting this because you subscribed to new posts from <%= @site.name %>.
+Unsubscribe: <%= @unsubscribe_url %>

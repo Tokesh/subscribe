@@ -49,6 +49,17 @@ Post a form to `/sites/:slug/subscriptions` from any page of the site:
 
 The `website` field is a honeypot and must stay empty. `return_to` adds a link back to the page, and is ignored unless it belongs to one of the site's `origins`.
 
+## How Posts Are Sent
+
+The worker reads every site's feed every 15 minutes, using conditional GET so an unchanged feed costs one small request. Atom and RSS are supported.
+
+- The first read records the entries already in the feed without emailing them, so new subscribers don't get the archive.
+- After that, each new entry is emailed once to every confirmed subscriber: the title, a short plain-text summary, a link to the post and an unsubscribe link. Emails carry `List-Unsubscribe` headers for one-click unsubscribe.
+- An entry that wasn't in the first read but is dated more than two days before it, for example after the feed URL changed, is recorded and not emailed.
+- Each email is a separate job with its own record, so a crash or a retry never emails a post twice to the same reader, except when the process dies right after the SMTP server accepted a message.
+
+Run `bundle exec rake jobs:work` for a long-running worker, or `bundle exec rake jobs:run` from cron to process due work once.
+
 ## Configuration
 
 | Variable | Purpose |
@@ -58,6 +69,7 @@ The `website` field is a honeypot and must stay empty. `return_to` adds a link b
 | `SECRET_KEY_BASE` | Signs confirmation and unsubscribe links. Changing it invalidates links in emails already sent. |
 | `SMTP_ADDRESS`, `MAIL_FROM` | Enable email in production. |
 | `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional SMTP settings; STARTTLS is enabled automatically. |
+| `FEED_POLL_MINUTES` | How often feeds are read; defaults to `15`. |
 
 ## License
 

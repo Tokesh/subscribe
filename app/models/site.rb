@@ -13,8 +13,16 @@ class Site
   field :feed_url, type: String
   # Origins allowed to link back from confirmation pages, e.g. https://code.dblock.org.
   field :origins, type: Array, default: []
+  # Conditional GET state, so an unchanged feed costs one small request.
+  field :feed_etag, type: String
+  field :feed_last_modified, type: String
+  field :feed_checked_at, type: Time
+  field :feed_error, type: String
+  # When the feed was first read. Entries in that first read, or dated well before it, are never emailed.
+  field :baseline_at, type: Time
 
   has_many :subscribers, dependent: :restrict_with_error
+  has_many :posts, dependent: :restrict_with_error
 
   index({ slug: 1 }, unique: true)
 

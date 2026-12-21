@@ -1,0 +1,9 @@
+<h2 style="font-size: 1.3em;"><%= link_to @post.title, @post.url %></h2>
+<% if @post.summary.present? %>
+  <p><%= @post.summary %></p>
+<% end %>
+<p><%= link_to 'Read the post', @post.url %></p>
+<p style="color: #777; font-size: 0.85em; border-top: 1px solid #ddd; padding-top: 1em;">
+  You're getting this because you subscribed to new posts from <%= link_to @site.name, @site.url %>.
+  <%= link_to 'Unsubscribe', @unsubscribe_url %>.
+</p>
