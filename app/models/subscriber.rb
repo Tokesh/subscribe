@@ -10,7 +10,8 @@ class Subscriber
   # mail to them goes to the same inbox, which would get around the limits on confirmation emails below.
   DOMAIN_LABEL = /[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/
   EMAIL = %r{\A[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:#{DOMAIN_LABEL}\.)+#{DOMAIN_LABEL}\z}
-  # Limits on confirmation emails to one address, so the form can't be used to flood an inbox.
+  # Limits on confirmation emails to one inbox, so the form can't be used to flood it.
+  # They count every spelling of the inbox together: see .mailbox_of.
   CONFIRMATION_INTERVAL = 5.minutes
   MAX_CONFIRMATIONS = 4
   CONFIRMATION_LIFETIME = 3.days
@@ -18,6 +19,8 @@ class Subscriber
   PENDING_RETENTION = 30.days
 
   field :email, type: String
+  # The inbox the address delivers to, for the limits on confirmation emails.
+  field :mailbox, type: String
   field :state, type: String, default: 'pending'
   field :confirmation_sent_at, type: Time
   field :confirmation_count, type: Integer, default: 0
@@ -30,11 +33,13 @@ class Subscriber
   index({ site_id: 1, email: 1 }, unique: true)
   index({ site_id: 1, state: 1 })
   index({ state: 1, confirmation_sent_at: 1 })
+  index({ site_id: 1, mailbox: 1 })
 
   validates :email, presence: true, length: { maximum: 254 }, format: { with: EMAIL }
   validates :email, uniqueness: { scope: :site_id }
   validates :state, inclusion: { in: STATES }
 
+  before_validation { self.mailbox = self.class.mailbox_of(email) }
   # Counts towards the site's hourly ceiling.
   after_save -> { ConfirmationRecord.create!(site_id: site_id) }, if: :confirmation_count_increased?
 
@@ -43,6 +48,20 @@ class Subscriber
 
   def self.normalize_email(value)
     value.to_s.strip.downcase
+  end
+
+  # Spellings that deliver to the same inbox share a mailbox: a +tag is dropped everywhere, since many providers
+  # ignore it, and Gmail also ignores dots and the googlemail.com domain. Grouping too much only means fewer emails.
+  def self.mailbox_of(email)
+    local, domain = normalize_email(email).split('@', 2)
+    return local if domain.nil?
+
+    local = local.split('+', 2).first.to_s
+    if %w[gmail.com googlemail.com].include?(domain)
+      local = local.delete('.')
+      domain = 'gmail.com'
+    end
+    "#{local}@#{domain}"
   end
 
   def self.find_signed(token, purpose:)
@@ -68,7 +87,7 @@ class Subscriber
   # Starts or restarts the double opt-in. Returns true when a confirmation email should be sent.
   def request_confirmation!
     return false if confirmed?
-    return false if pending? && persisted? && !confirmation_allowed?
+    return false unless confirmation_allowed?
 
     self.confirmation_count = 0 unless pending? && persisted?
     self.state = 'pending'
@@ -98,8 +117,12 @@ class Subscriber
     Rails.application.message_verifier('subscriber-unsubscribe').generate(id.to_s)
   end
 
+  # Counts the confirmation emails to this inbox, under any spelling, that are still waiting to be confirmed.
+  # An address that is not pending, this one included, starts over.
   def confirmation_allowed?
-    confirmation_count < MAX_CONFIRMATIONS && !confirmation_sent_at&.after?(CONFIRMATION_INTERVAL.ago)
+    waiting = self.class.where(site_id: site_id, mailbox: self.class.mailbox_of(email), state: 'pending')
+    waiting.sum(:confirmation_count) < MAX_CONFIRMATIONS &&
+      !waiting.exists?(:confirmation_sent_at.gt => CONFIRMATION_INTERVAL.ago)
   end
 
   STATES.each do |value|

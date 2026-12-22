@@ -17,6 +17,35 @@ RSpec.describe Delivery do
     expect(delivery.reload.sent_at).to be_present
   end
 
+  it 'does not send while another job is sending it, and retries' do
+    delivery.set(sending_at: 1.minute.ago)
+    expect { delivery.deliver }.to raise_error(Delivery::InProgress)
+    expect(ActionMailer::Base.deliveries).to be_empty
+  end
+
+  it 'returns without sending when another job has just sent it' do
+    stale = described_class.find(delivery.id)
+    delivery.set(sending_at: Time.current, sent_at: Time.current)
+    stale.deliver
+    expect(ActionMailer::Base.deliveries).to be_empty
+  end
+
+  it 'sends when the job holding it died' do
+    delivery.set(sending_at: (Delivery::SEND_LEASE + 1.minute).ago)
+    delivery.deliver
+    expect(ActionMailer::Base.deliveries.size).to eq(1)
+  end
+
+  it 'lets only one of two jobs running at once send it' do
+    other_job = described_class.find(delivery.id)
+    allow(PostMailer).to receive(:new_post).and_wrap_original do |original, *args|
+      expect { other_job.deliver }.to raise_error(Delivery::InProgress)
+      original.call(*args)
+    end
+    delivery.deliver
+    expect(ActionMailer::Base.deliveries.size).to eq(1)
+  end
+
   it 'skips a reader who unsubscribed after the post was queued' do
     subscriber.unsubscribe!
     delivery.reload.deliver
@@ -45,6 +74,6 @@ RSpec.describe Delivery do
   it 'stays unsent when sending fails, so the job retries' do
     allow(PostMailer).to receive(:new_post).and_raise(Net::SMTPServerBusy, 'busy')
     expect { delivery.deliver }.to raise_error(Net::SMTPServerBusy)
-    expect(delivery.reload.sent_at).to be_nil
+    expect(delivery.reload).to have_attributes(sent_at: nil, sending_at: nil)
   end
 end

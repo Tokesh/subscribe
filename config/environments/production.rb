@@ -2,7 +2,10 @@
 
 Rails.application.configure do
   # APP_HOST may list several hostnames, separated by commas; links in emails use the first.
-  app_hosts = ENV.fetch('APP_HOST', 'localhost').split(',').map(&:strip)
+  # Required: without it, links in emails would point at localhost and the real hostname would be refused.
+  app_hosts = ENV.fetch('APP_HOST', '').split(',').map(&:strip).reject(&:empty?)
+  raise 'APP_HOST is required in production' if app_hosts.empty?
+
   config.enable_reloading = false
   config.eager_load = true
   config.consider_all_requests_local = false

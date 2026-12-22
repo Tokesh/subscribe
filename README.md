@@ -53,7 +53,7 @@ The `website` field is a honeypot and must stay empty. `return_to` adds a link b
 
 The form needs no CAPTCHA, so these limits keep it from being used to flood someone's inbox or hurt the sender's reputation:
 
-- Each address gets at most 4 confirmation emails, at least 5 minutes apart. A confirmation link works for 3 days.
+- Each inbox gets at most 4 confirmation emails, at least 5 minutes apart, whatever the spelling of its address: `reader+1@example.com` counts as `reader@example.com`, and in Gmail so does `r.eader@googlemail.com`. A confirmation link works for 3 days.
 - Addresses that never confirm are deleted 30 days after their last confirmation email, by a daily job.
 - Each site sends at most `CONFIRMATIONS_PER_HOUR` confirmation emails an hour (100 by default); past that, the form asks people to try again later. Set it above the site's busiest real hour.
 - Each IP can post the form 10 times a minute and 30 times an hour.
@@ -73,7 +73,7 @@ The worker reads every site's feed every 15 minutes, using conditional GET so an
 - An entry that wasn't in the first read but is dated more than two days before it, for example an old post that reappears in the feed, is recorded and not emailed.
 - Changing a site's feed URL starts over with a first read. A post that gets a new ID but keeps its title and date, for example after a change of domain or permalinks, isn't emailed again.
 - At most 5 new entries, the latest ones, are emailed per read, in case the whole feed is rebuilt. The others are recorded.
-- Each email is a separate job with its own record, so a crash or a retry never emails a post twice to the same reader, except when the process dies right after the SMTP server accepted a message or the job was queued.
+- Each email is a separate job with its own record, claimed by the job that sends it, so a crash, a retry or two workers never email a post twice to the same reader, except when the process dies right after the SMTP server accepted a message.
 - Work interrupted before its jobs were queued is picked up again, by a retry or the next feed check.
 - An address that the SMTP server refuses for good is skipped for that post; other failures are retried.
 
@@ -84,7 +84,7 @@ Run `bundle exec rake jobs:work` for a long-running worker, or `bundle exec rake
 | Variable | Purpose |
 | --- | --- |
 | `MONGODB_URI` | MongoDB connection; required in production. |
-| `APP_HOST` | Hostname used in email links. With several, separated by commas, links use the first. |
+| `APP_HOST` | Hostname used in email links; required in production. With several, separated by commas, links use the first. |
 | `SECRET_KEY_BASE` | Signs confirmation and unsubscribe links. Changing it invalidates links in emails already sent. |
 | `SMTP_ADDRESS`, `MAIL_FROM` | Enable email in production. |
 | `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional SMTP settings; STARTTLS is enabled automatically. |

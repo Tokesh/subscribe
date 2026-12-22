@@ -26,6 +26,24 @@ RSpec.describe Subscriber do
     expect(create_site.subscribers.new(email: 'reader@example.test')).to be_valid
   end
 
+  describe '.mailbox_of' do
+    it 'drops a +tag' do
+      expect(described_class.mailbox_of('Reader+blog@Example.test')).to eq('reader@example.test')
+    end
+
+    it 'drops dots and the googlemail.com domain in Gmail addresses' do
+      expect(described_class.mailbox_of('r.ead.er+x@googlemail.com')).to eq('reader@gmail.com')
+    end
+
+    it 'keeps dots elsewhere' do
+      expect(described_class.mailbox_of('r.eader@example.test')).to eq('r.eader@example.test')
+    end
+  end
+
+  it 'stores the mailbox' do
+    expect(create_subscriber(site: site, email: 'reader+1@example.test').mailbox).to eq('reader@example.test')
+  end
+
   describe '#request_confirmation!' do
     it 'saves a new subscriber as pending' do
       subscriber = site.subscribers.new(email: 'reader@example.test')
@@ -48,6 +66,32 @@ RSpec.describe Subscriber do
       subscriber = create_subscriber(site: site, confirmation_sent_at: 1.day.ago,
                                      confirmation_count: Subscriber::MAX_CONFIRMATIONS)
       expect(subscriber.request_confirmation!).to be(false)
+    end
+
+    context 'with another spelling of the same inbox' do
+      it 'does not send within the interval' do
+        create_subscriber(site: site, email: 'reader+1@example.test', confirmation_sent_at: 1.minute.ago)
+        expect(site.subscribers.new(email: 'reader+2@example.test').request_confirmation!).to be(false)
+      end
+
+      it 'counts the emails sent to every spelling together' do
+        create_subscriber(site: site, email: 'reader+1@example.test', confirmation_sent_at: 1.day.ago,
+                          confirmation_count: 3)
+        subscriber = create_subscriber(site: site, email: 'reader@example.test', confirmation_sent_at: 1.day.ago,
+                                       confirmation_count: 1)
+        expect(subscriber.request_confirmation!).to be(false)
+      end
+
+      it 'ignores spellings that are no longer pending' do
+        create_subscriber(site: site, email: 'reader+1@example.test', state: 'unsubscribed',
+                          confirmation_sent_at: 1.minute.ago, confirmation_count: Subscriber::MAX_CONFIRMATIONS)
+        expect(site.subscribers.new(email: 'reader@example.test').request_confirmation!).to be(true)
+      end
+
+      it 'ignores other sites' do
+        create_subscriber(email: 'reader+1@example.test', confirmation_sent_at: 1.minute.ago)
+        expect(site.subscribers.new(email: 'reader@example.test').request_confirmation!).to be(true)
+      end
     end
 
     it 'does nothing for a confirmed subscriber' do

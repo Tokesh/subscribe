@@ -3,12 +3,19 @@
 # One post to one subscriber. The unique index makes fan-out safe to repeat.
 class Delivery
   class Unavailable < StandardError; end
+  # Another job is sending this delivery. Raised so the job retries and then finds it sent.
+  class InProgress < StandardError; end
+
+  # How long a job holds a delivery while it sends it. Longer than a job may run, so a job that died stops holding it.
+  SEND_LEASE = 10.minutes
 
   include Mongoid::Document
   include Mongoid::Timestamps
 
   # When the delivery job was queued. Without it, the next fan-out run queues the job.
   field :queued_at, type: Time
+  # When a job claimed the delivery to send it, so that two jobs for it never both send.
+  field :sending_at, type: Time
   field :sent_at, type: Time
   field :skipped_at, type: Time
   field :skip_reason, type: String
@@ -26,7 +33,7 @@ class Delivery
     # Without SMTP settings Rails drops email silently; fail instead, so the job retries once email is set up.
     raise Unavailable, 'Email delivery is not configured' unless ActionMailer::Base.perform_deliveries
 
-    send_email
+    send_claimed if claimed?
   end
 
   def queue
@@ -37,6 +44,30 @@ class Delivery
   end
 
   private
+
+  # False when another job has just sent it; raises while another job is sending it, so this job retries.
+  def claimed?
+    return true if claim
+    return false if reload.sent_at || skipped_at
+
+    raise InProgress, "Delivery #{id} is being sent by another job"
+  end
+
+  def send_claimed
+    send_email
+  rescue StandardError
+    unset(:sending_at) # Sending failed: let the retry claim it right away.
+    raise
+  end
+
+  # One atomic update, so of two jobs for the same delivery, running at once, only one sends.
+  # Jobs are queued at least once: a crash between queueing a job and recording it queues it again.
+  def claim
+    now = Time.current
+    Delivery.where(id: id, sent_at: nil, skipped_at: nil)
+            .any_of({ sending_at: nil }, { :sending_at.lt => now - SEND_LEASE })
+            .find_one_and_update({ '$set' => { sending_at: now } })
+  end
 
   def send_email
     PostMailer.new_post(id.to_s).deliver_now

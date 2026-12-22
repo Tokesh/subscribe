@@ -36,6 +36,17 @@ RSpec.describe 'Subscriptions' do
     expect(ActionMailer::Base.deliveries.size).to eq(1)
   end
 
+  it 'does not send to the same inbox under another spelling right away' do
+    perform_enqueued_jobs { ['reader@gmail.com', 'r.eader+1@googlemail.com'].each { |email| subscribe(email: email) } }
+    expect(response.body).to include('Check your email')
+    expect(ActionMailer::Base.deliveries.map(&:to)).to eq([['reader@gmail.com']])
+  end
+
+  it 'counts every sign-up that sends an email towards the hourly ceiling' do
+    perform_enqueued_jobs { subscribe }
+    expect(ConfirmationRecord.where(site_id: site.id).count).to eq(1)
+  end
+
   it 'refuses new sign-ups once the site reaches its hourly ceiling' do
     stub_const('ENV', ENV.to_h.merge('CONFIRMATIONS_PER_HOUR' => '1'))
     ConfirmationRecord.create!(site: site)
