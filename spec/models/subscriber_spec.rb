@@ -68,6 +68,13 @@ RSpec.describe Subscriber do
       expect(subscriber.request_confirmation!).to be(false)
     end
 
+    it 'starts over once the last confirmation link has expired' do
+      subscriber = create_subscriber(site: site, confirmation_sent_at: (Subscriber::CONFIRMATION_LIFETIME + 1.hour).ago,
+                                     confirmation_count: Subscriber::MAX_CONFIRMATIONS)
+      expect(subscriber.request_confirmation!).to be(true)
+      expect(subscriber.reload.confirmation_count).to eq(1)
+    end
+
     context 'with another spelling of the same inbox' do
       it 'does not send within the interval' do
         create_subscriber(site: site, email: 'reader+1@example.test', confirmation_sent_at: 1.minute.ago)
@@ -80,6 +87,12 @@ RSpec.describe Subscriber do
         subscriber = create_subscriber(site: site, email: 'reader@example.test', confirmation_sent_at: 1.day.ago,
                                        confirmation_count: 1)
         expect(subscriber.request_confirmation!).to be(false)
+      end
+
+      it 'ignores spellings whose links have expired' do
+        create_subscriber(site: site, email: 'reader+1@example.test', confirmation_sent_at: 4.days.ago,
+                          confirmation_count: Subscriber::MAX_CONFIRMATIONS)
+        expect(site.subscribers.new(email: 'reader@example.test').request_confirmation!).to be(true)
       end
 
       it 'ignores spellings that are no longer pending' do

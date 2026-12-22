@@ -10,8 +10,9 @@ class Subscriber
   # mail to them goes to the same inbox, which would get around the limits on confirmation emails below.
   DOMAIN_LABEL = /[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/
   EMAIL = %r{\A[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:#{DOMAIN_LABEL}\.)+#{DOMAIN_LABEL}\z}
-  # Limits on confirmation emails to one inbox, so the form can't be used to flood it.
-  # They count every spelling of the inbox together: see .mailbox_of.
+  # Limits on confirmation emails to one inbox, so the form can't be used to flood it: at most MAX_CONFIRMATIONS
+  # with a link that still works, CONFIRMATION_INTERVAL apart. They count every spelling of the inbox together,
+  # see .mailbox_of. Once every link sent has expired, the count starts over, so nobody is locked out for long.
   CONFIRMATION_INTERVAL = 5.minutes
   MAX_CONFIRMATIONS = 4
   CONFIRMATION_LIFETIME = 3.days
@@ -89,7 +90,7 @@ class Subscriber
     return false if confirmed?
     return false unless confirmation_allowed?
 
-    self.confirmation_count = 0 unless pending? && persisted?
+    self.confirmation_count = 0 unless pending? && persisted? && links_live?
     self.state = 'pending'
     self.confirmation_sent_at = Time.current
     self.confirmation_count += 1
@@ -117,10 +118,11 @@ class Subscriber
     Rails.application.message_verifier('subscriber-unsubscribe').generate(id.to_s)
   end
 
-  # Counts the confirmation emails to this inbox, under any spelling, that are still waiting to be confirmed.
+  # Counts the confirmation emails to this inbox, under any spelling, whose links still work.
   # An address that is not pending, this one included, starts over.
   def confirmation_allowed?
-    waiting = self.class.where(site_id: site_id, mailbox: self.class.mailbox_of(email), state: 'pending')
+    waiting = self.class.where(site_id: site_id, mailbox: self.class.mailbox_of(email), state: 'pending',
+                               :confirmation_sent_at.gt => CONFIRMATION_LIFETIME.ago)
     waiting.sum(:confirmation_count) < MAX_CONFIRMATIONS &&
       !waiting.exists?(:confirmation_sent_at.gt => CONFIRMATION_INTERVAL.ago)
   end
@@ -130,6 +132,11 @@ class Subscriber
   end
 
   private
+
+  # Whether the last confirmation email's link still works.
+  def links_live?
+    confirmation_sent_at&.after?(CONFIRMATION_LIFETIME.ago)
+  end
 
   def confirmation_count_increased?
     confirmation_count.positive? && previous_changes.key?('confirmation_sent_at')

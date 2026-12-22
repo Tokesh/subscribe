@@ -53,7 +53,7 @@ The `website` field is a honeypot and must stay empty. `return_to` adds a link b
 
 The form needs no CAPTCHA, so these limits keep it from being used to flood someone's inbox or hurt the sender's reputation:
 
-- Each inbox gets at most 4 confirmation emails, at least 5 minutes apart, whatever the spelling of its address: `reader+1@example.com` counts as `reader@example.com`, and in Gmail so does `r.eader@googlemail.com`. A confirmation link works for 3 days.
+- Each inbox gets at most 4 confirmation emails, at least 5 minutes apart, whatever the spelling of its address: `reader+1@example.com` counts as `reader@example.com`, and in Gmail so does `r.eader@googlemail.com`. A confirmation link works for 3 days; once every link sent has expired, the count starts over.
 - Addresses that never confirm are deleted 30 days after their last confirmation email, by a daily job.
 - Each site sends at most `CONFIRMATIONS_PER_HOUR` confirmation emails an hour (100 by default); past that, the form asks people to try again later. Set it above the site's busiest real hour.
 - Each IP can post the form 10 times a minute and 30 times an hour.
