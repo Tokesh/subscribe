@@ -15,7 +15,11 @@ class UnsubscribesController < ApplicationController
   private
 
   def load_subscriber
-    @subscriber = Subscriber.find_signed(params[:token], purpose: 'unsubscribe')
-    not_found unless @subscriber
+    id = Subscriber.signed_id(params[:token], purpose: 'unsubscribe')
+    return not_found unless id
+
+    # A genuine link for an address deleted since, after unsubscribing or by the admin: it gets no more email.
+    @subscriber = Subscriber.where(id: id).first
+    render :gone unless @subscriber
   end
 end

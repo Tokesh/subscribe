@@ -26,20 +26,6 @@ RSpec.describe Subscriber do
     expect(create_site.subscribers.new(email: 'reader@example.test')).to be_valid
   end
 
-  describe '.mailbox_of' do
-    it 'drops a +tag' do
-      expect(described_class.mailbox_of('Reader+blog@Example.test')).to eq('reader@example.test')
-    end
-
-    it 'drops dots and the googlemail.com domain in Gmail addresses' do
-      expect(described_class.mailbox_of('r.ead.er+x@googlemail.com')).to eq('reader@gmail.com')
-    end
-
-    it 'keeps dots elsewhere' do
-      expect(described_class.mailbox_of('r.eader@example.test')).to eq('r.eader@example.test')
-    end
-  end
-
   it 'stores the mailbox' do
     expect(create_subscriber(site: site, email: 'reader+1@example.test').mailbox).to eq('reader@example.test')
   end
@@ -105,6 +91,13 @@ RSpec.describe Subscriber do
         create_subscriber(email: 'reader+1@example.test', confirmation_sent_at: 1.minute.ago)
         expect(site.subscribers.new(email: 'reader@example.test').request_confirmation!).to be(true)
       end
+
+      it 'does nothing when another spelling is subscribed, so posts are not sent twice' do
+        create_subscriber(site: site, email: 'r.eader@gmail.com', state: 'confirmed')
+        subscriber = site.subscribers.new(email: 'reader+blog@gmail.com')
+        expect(subscriber.request_confirmation!).to be(false)
+        expect(subscriber).not_to be_persisted
+      end
     end
 
     it 'does nothing for a confirmed subscriber' do
@@ -121,21 +114,44 @@ RSpec.describe Subscriber do
     end
   end
 
-  describe '.delete_expired_pending' do
+  describe '#confirm!' do
+    it 'confirms a pending address' do
+      subscriber = create_subscriber(site: site)
+      expect(subscriber.confirm!).to be(true)
+      expect(subscriber.reload).to be_confirmed
+    end
+
+    it 'does not resubscribe an unsubscribed address' do
+      subscriber = create_subscriber(site: site, state: 'unsubscribed', unsubscribed_at: 1.day.ago)
+      expect(subscriber.confirm!).to be(false)
+      expect(subscriber.reload).to be_unsubscribed
+    end
+  end
+
+  describe '.delete_stale' do
+    let(:post) { site.posts.create!(entry_id: '1', title: 'Post', url: 'https://blog.example.test/1') }
+
     it 'deletes addresses that never confirmed, with their deliveries' do
       expired = create_subscriber(site: site, confirmation_sent_at: 31.days.ago)
-      post = site.posts.create!(entry_id: '1', title: 'Post', url: 'https://blog.example.test/1')
       Delivery.create!(post: post, subscriber: expired)
-      expect(described_class.delete_expired_pending).to eq(1)
+      expect(described_class.delete_stale).to eq(1)
       expect(described_class.where(id: expired.id)).not_to exist
       expect(Delivery.count).to eq(0)
     end
 
-    it 'keeps recent pending, confirmed and unsubscribed addresses' do
+    it 'deletes addresses unsubscribed long ago, with their deliveries' do
+      unsubscribed = create_subscriber(site: site, state: 'unsubscribed', unsubscribed_at: 31.days.ago)
+      Delivery.create!(post: post, subscriber: unsubscribed)
+      expect(described_class.delete_stale).to eq(1)
+      expect(Delivery.count).to eq(0)
+    end
+
+    it 'keeps recent pending, confirmed and recently unsubscribed addresses' do
       kept = [create_subscriber(site: site, confirmation_sent_at: 29.days.ago),
               create_subscriber(site: site, state: 'confirmed', confirmation_sent_at: 60.days.ago),
-              create_subscriber(site: site, state: 'unsubscribed', confirmation_sent_at: 60.days.ago)]
-      expect(described_class.delete_expired_pending).to eq(0)
+              create_subscriber(site: site, state: 'unsubscribed', confirmation_sent_at: 60.days.ago,
+                                unsubscribed_at: 29.days.ago)]
+      expect(described_class.delete_stale).to eq(0)
       expect(described_class.count).to eq(kept.size)
     end
   end

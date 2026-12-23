@@ -30,6 +30,15 @@ RSpec.describe 'Confirmations' do
     expect(response).to have_http_status(:not_found)
   end
 
+  it 'does not resubscribe with a link from before unsubscribing' do
+    token = subscriber.confirmation_token
+    subscriber.update!(state: 'unsubscribed', unsubscribed_at: Time.current)
+    post confirmation_path(token: token)
+    expect(response).to have_http_status(:not_found)
+    expect(response.body).to include('expired')
+    expect(subscriber.reload).to be_unsubscribed
+  end
+
   it 'explains an expired link' do
     token = subscriber.confirmation_token
     travel 4.days do

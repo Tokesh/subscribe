@@ -15,6 +15,7 @@ class ConfirmationsController < ApplicationController
 
   def load_subscriber
     @subscriber = Subscriber.find_signed(params[:token], purpose: 'confirmation')
-    render :expired, status: :not_found unless @subscriber
+    # An unsubscribed address needs a new confirmation email, not a link from before it unsubscribed.
+    render :expired, status: :not_found if @subscriber.nil? || @subscriber.unsubscribed?
   end
 end

@@ -17,6 +17,14 @@ RSpec.describe 'Unsubscribes' do
     expect(subscriber.reload).to have_attributes(state: 'unsubscribed', unsubscribed_at: be_present)
   end
 
+  it 'says the address is unsubscribed once it has been deleted' do
+    token = subscriber.unsubscribe_token
+    subscriber.destroy
+    post unsubscribe_path(token: token), params: { 'List-Unsubscribe' => 'One-Click' }
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("You're unsubscribed", 'no longer on the list')
+  end
+
   it 'answers 404 for a bad token' do
     post unsubscribe_path(token: 'nope')
     expect(response).to have_http_status(:not_found)

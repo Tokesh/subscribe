@@ -2,7 +2,7 @@
 
 A small self-hosted service that emails readers when a website publishes a new post. Readers subscribe with a form on the site, confirm by email (double opt-in), and can unsubscribe from any email. One instance serves several sites, each with its own subscriber list.
 
-Subscriber lists stay on your own server: only the email address and its state are stored.
+Subscriber lists stay on your own server: only the email address and its state are stored. Addresses that never confirm, and addresses that unsubscribed, are deleted after 30 days.
 
 ## Stack
 
@@ -54,7 +54,8 @@ The `website` field is a honeypot and must stay empty. `return_to` adds a link b
 The form needs no CAPTCHA, so these limits keep it from being used to flood someone's inbox or hurt the sender's reputation:
 
 - Each inbox gets at most 4 confirmation emails, at least 5 minutes apart, whatever the spelling of its address: `reader+1@example.com` counts as `reader@example.com`, and in Gmail so does `r.eader@googlemail.com`. A confirmation link works for 3 days; once every link sent has expired, the count starts over.
-- Addresses that never confirm are deleted 30 days after their last confirmation email, by a daily job.
+- If another spelling of the same inbox is already subscribed, no confirmation email is sent, so the inbox never gets each post twice.
+- Addresses that never confirm are deleted 30 days after their last confirmation email, and unsubscribed addresses 30 days after they unsubscribed, by a daily job. An unsubscribe link for a deleted address still says it is unsubscribed, and a confirmation link from before unsubscribing no longer works.
 - Each site sends at most `CONFIRMATIONS_PER_HOUR` confirmation emails an hour (100 by default); past that, the form asks people to try again later. Set it above the site's busiest real hour.
 - Each IP can post the form 10 times a minute and 30 times an hour.
 
@@ -76,6 +77,7 @@ The worker reads every site's feed every 15 minutes, using conditional GET so an
 - Each email is a separate job with its own record, claimed by the job that sends it, so a crash, a retry or two workers never email a post twice to the same reader, except when the process dies right after the SMTP server accepted a message.
 - Work interrupted before its jobs were queued is picked up again, by a retry or the next feed check.
 - An address that the SMTP server refuses for good is skipped for that post; other failures are retried.
+- Confirmation emails go before post emails in the queue, so someone who subscribes while a post goes out gets theirs first, before the list uses up the SMTP account's daily limit.
 
 Run `bundle exec rake jobs:work` for a long-running worker, or `bundle exec rake jobs:run` from cron to process due work once.
 

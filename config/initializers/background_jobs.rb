@@ -6,5 +6,5 @@ Delayed::Worker.queues = ENV.fetch('JOB_QUEUES', '').split(',').map(&:strip).rej
 
 Rails.application.config.x.recurring_jobs = {
   FeedPollJob: ENV.fetch('FEED_POLL_MINUTES', 15).to_i.minutes,
-  PendingCleanupJob: 1.day
+  SubscriberCleanupJob: 1.day
 }
