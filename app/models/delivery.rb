@@ -72,6 +72,7 @@ class Delivery
   def send_email
     PostMailer.new_post(id.to_s).deliver_now
     update!(sent_at: Time.current)
+    post.inc(sent_count: 1)
   rescue Net::SMTPFatalError => e
     raise unless RejectedAddress.match?(e)
 

@@ -4,11 +4,12 @@
   <p>No sites yet. <%= link_to 'Add one', new_admin_site_path %>.</p>
 <% else %>
   <table>
-    <tr><th>Site</th><th>Confirmed</th><th>Pending</th><th>Unsubscribed</th><th>Feed checked</th></tr>
+    <% states = %w[confirmed pending unsubscribed] %>
+    <tr><th>Site</th><% states.each do |state| %><th><%= state.capitalize %></th><% end %><th>Feed checked</th></tr>
     <% @sites.each do |site| %>
       <tr>
         <td><%= link_to site.name, admin_site_path(site) %> <span class="muted"><%= site.slug %></span></td>
-        <% Subscriber::STATES.each do |state| %>
+        <% states.each do |state| %>
           <td><%= link_to @counts.fetch([site.id, state], 0), admin_site_subscribers_path(site, state: state) %></td>
         <% end %>
         <td>

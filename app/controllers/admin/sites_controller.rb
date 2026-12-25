@@ -14,7 +14,6 @@ module Admin
     def show
       @counts = Subscriber::STATES.index_with { |state| @site.subscribers.where(state: state).count }
       @posts = @site.posts.order_by(published_at: :desc).limit(20).to_a
-      @deliveries = delivery_counts(@posts.map(&:id))
     end
 
     def new
@@ -58,14 +57,6 @@ module Admin
     def subscriber_counts
       group = { '$group' => { _id: { site: '$site_id', state: '$state' }, n: { '$sum' => 1 } } }
       Subscriber.collection.aggregate([group]).to_h { |row| [[row['_id']['site'], row['_id']['state']], row['n']] }
-    end
-
-    # { post_id => { total:, sent: } }
-    def delivery_counts(post_ids)
-      sent = { '$sum' => { '$cond' => [{ '$ifNull' => ['$sent_at', false] }, 1, 0] } }
-      Delivery.collection.aggregate([{ '$match' => { post_id: { '$in' => post_ids } } },
-                                     { '$group' => { _id: '$post_id', total: { '$sum' => 1 }, sent: sent } }])
-              .to_h { |row| [row['_id'], { total: row['total'], sent: row['sent'] }] }
     end
   end
 end

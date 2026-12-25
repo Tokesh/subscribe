@@ -16,6 +16,9 @@ class Post
   # When the fan-out job was queued. A pending post without it was recorded just before a crash.
   field :queued_at, type: Time
   field :sent_at, type: Time
+  # Kept on the post, so the history stays when subscribers and their deliveries are deleted later.
+  field :recipients_count, type: Integer
+  field :sent_count, type: Integer, default: 0
 
   belongs_to :site
   has_many :deliveries, dependent: :delete_all

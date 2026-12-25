@@ -11,7 +11,7 @@ class PostFanoutJob < ApplicationJob
 
     post.update!(state: 'sending')
     post.site.subscribers.confirmed.only(:_id).each_slice(500) { |batch| queue_deliveries(post, batch) }
-    post.update!(state: 'sent', sent_at: Time.current)
+    post.update!(state: 'sent', sent_at: Time.current, recipients_count: post.deliveries.count)
   end
 
   private

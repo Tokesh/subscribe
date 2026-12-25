@@ -8,3 +8,4 @@
 - Limits on confirmation emails per inbox, whatever the spelling of its address, and per site, no second subscription for an inbox that is already subscribed, and daily deletion of addresses that never confirmed or unsubscribed 30 days ago.
 - Admin pages behind HTTP basic authentication: sites, subscribers, CSV export, feed status and failed jobs.
 - Confirmation emails are sent before post emails, and a confirmation link from before unsubscribing no longer resubscribes.
+- The admin keeps each post's email count after its subscribers are deleted, and shows subscriber counts under the right headings.

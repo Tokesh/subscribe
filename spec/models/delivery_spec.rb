@@ -17,6 +17,12 @@ RSpec.describe Delivery do
     expect(delivery.reload.sent_at).to be_present
   end
 
+  it 'counts the email on the post, so the count stays when the subscriber is deleted' do
+    delivery.deliver
+    subscriber.destroy
+    expect(post.reload.sent_count).to eq(1)
+  end
+
   it 'does not send while another job is sending it, and retries' do
     delivery.set(sending_at: 1.minute.ago)
     expect { delivery.deliver }.to raise_error(Delivery::InProgress)

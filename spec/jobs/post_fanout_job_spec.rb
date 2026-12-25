@@ -13,7 +13,7 @@ RSpec.describe PostFanoutJob do
     create_subscriber(state: 'confirmed') # Another site.
     described_class.perform_now(post.id.to_s)
     expect(post.deliveries.pluck(:subscriber_id)).to eq([confirmed.id])
-    expect(post.reload).to have_attributes(state: 'sent', sent_at: be_present)
+    expect(post.reload).to have_attributes(state: 'sent', sent_at: be_present, recipients_count: 1)
     expect(PostDeliveryJob).to have_been_enqueued.once
   end
 

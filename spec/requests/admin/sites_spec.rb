@@ -31,6 +31,15 @@ RSpec.describe 'Admin sites' do
     expect(response.headers['Cache-Control']).to eq('no-store')
   end
 
+  it 'puts each subscriber count under its own heading' do
+    site = create_site
+    2.times { create_subscriber(site: site, state: 'confirmed') }
+    create_subscriber(site: site, state: 'pending')
+    get admin_root_path, headers: auth
+    expect(response.body.scan(%r{<th>(\w+)</th>}).flatten).to start_with('Site', 'Confirmed', 'Pending', 'Unsubscribed')
+    expect(response.body.scan(%r{state=(\w+)">(\d+)</a>})).to eq([%w[confirmed 2], %w[pending 1], %w[unsubscribed 0]])
+  end
+
   it 'adds a site' do
     post admin_sites_path, headers: auth, params: { site: {
       slug: 'blog', name: 'My Blog', url: 'https://blog.example.test', feed_url: 'https://blog.example.test/feed.xml',
@@ -54,8 +63,8 @@ RSpec.describe 'Admin sites' do
 
   it 'shows a site with its posts and deliveries' do
     site = create_site
-    post = site.posts.create!(entry_id: '1', title: 'Hello', url: 'https://blog.example.test/1', state: 'sent')
-    Delivery.create!(post: post, subscriber: create_subscriber(site: site, state: 'confirmed'), sent_at: Time.current)
+    site.posts.create!(entry_id: '1', title: 'Hello', url: 'https://blog.example.test/1', state: 'sent',
+                       recipients_count: 1, sent_count: 1)
     get admin_site_path(site), headers: auth
     expect(response.body).to include('Hello', '1 of 1', "site: #{site.slug}")
   end

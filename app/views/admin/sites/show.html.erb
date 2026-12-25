@@ -33,12 +33,11 @@
   <table>
     <tr><th>Published</th><th>Title</th><th>State</th><th>Emails sent</th></tr>
     <% @posts.each do |post| %>
-      <% counts = @deliveries.fetch(post.id, { total: 0, sent: 0 }) %>
       <tr>
         <td><%= admin_time(post.published_at) %></td>
         <td><%= link_to post.title, post.url %></td>
         <td><%= post.state %></td>
-        <td><%= post.state == 'skipped' ? '—' : "#{counts[:sent]} of #{counts[:total]}" %></td>
+        <td><%= post_emails(post) %></td>
       </tr>
     <% end %>
   </table>
