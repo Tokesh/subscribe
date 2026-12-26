@@ -86,4 +86,46 @@ RSpec.describe SendingAccount do
     user.destroy
     expect(described_class.count).to eq(0)
   end
+
+  context 'when Gmail is connected' do
+    include_context 'with a Google OAuth client'
+
+    it 'needs only an address and a refresh token' do
+      account = described_class.new(user: user, kind: 'gmail_oauth', from_address: 'blog@gmail.com')
+      expect(account).not_to be_valid
+      expect(account.errors.attribute_names).to eq([:refresh_token])
+      account.refresh_token = 'refresh-1'
+      expect(account).to be_valid
+      expect(account.delivery_options).to eq(account_id: account.id.to_s)
+    end
+
+    it 'is usable until Google stops accepting it, or the client goes' do
+      account = create_gmail_connection(user: user)
+      expect(account).to be_usable
+      ENV.delete('GOOGLE_CLIENT_ID')
+      expect(account).not_to be_usable
+      ENV['GOOGLE_CLIENT_ID'] = 'id'
+      account.disconnected!
+      expect(account.reload).not_to be_usable
+    end
+
+    it 'is not usable when its token can no longer be read' do
+      account = create_gmail_connection(user: user)
+      account.set(refresh_token_ciphertext: 'not readable')
+      expect(account.reload).to have_attributes(usable?: false, refresh_token_unreadable?: true)
+    end
+
+    it 'keeps an access token until a minute before it runs out' do
+      account = create_gmail_connection(user: user, access_token_expires_at: 2.minutes.from_now)
+      expect(account).to be_access_token_fresh
+      travel(61.seconds) { expect(account).not_to be_access_token_fresh }
+    end
+
+    it 'stores a new access token encrypted' do
+      account = create_gmail_connection(user: user)
+      account.cache_access_token!(GoogleOauth::Token.new(access_token: 'access-2', expires_at: 1.hour.from_now))
+      expect(account.reload.access_token).to eq('access-2')
+      expect(described_class.collection.find(_id: account.id).first.to_s).not_to include('access-2')
+    end
+  end
 end

@@ -96,4 +96,54 @@ RSpec.describe Delivery do
     expect { delivery.deliver }.to raise_error(Net::SMTPServerBusy)
     expect(delivery.reload).to have_attributes(sent_at: nil, sending_at: nil)
   end
+
+  context 'with a connected Gmail, where the app really sends' do
+    include_context 'with a Google OAuth client'
+
+    let(:site) { create_site(user: user) }
+    let(:user) { create_user.tap { |owner| create_gmail_connection(user: owner) } }
+
+    around do |example|
+      original = ActionMailer::Base.delivery_method
+      ActionMailer::Base.delivery_method = :smtp
+      example.run
+    ensure
+      ActionMailer::Base.delivery_method = original
+    end
+
+    it 'sends through the Gmail API as the site' do
+      stub = stub_gmail_send
+      delivery.deliver
+      expect(stub.with do |request|
+        Base64.urlsafe_decode64(JSON.parse(request.body)['raw']).include?('From: Test Blog <blog@gmail.com>')
+      end).to have_been_requested
+      expect(delivery.reload.sent_at).to be_present
+    end
+
+    it 'gives up on an address that Gmail refuses' do
+      stub_gmail_send(status: 400, message: 'Invalid To header')
+      delivery.deliver
+      expect(delivery.reload.skip_reason).to eq('rejected')
+      expect(site.sending_account.reload.last_error).to be_nil
+    end
+
+    it "records Gmail's daily limit on the account and retries" do
+      stub_gmail_send(status: 429, message: 'Daily user sending limit exceeded.')
+      expect { delivery.deliver }.to raise_error(GmailDelivery::Error)
+      expect(site.sending_account.reload.last_error).to eq('Gmail answered 429: Daily user sending limit exceeded.')
+      expect(delivery.reload.skipped_at).to be_nil
+    end
+  end
+
+  context 'with a connected Gmail in test' do
+    include_context 'with a Google OAuth client'
+
+    it 'keeps the email local' do
+      create_gmail_connection(user: create_user(role: 'user', email_address: 'g@example.test')).tap do |account|
+        site.update!(user: account.user)
+      end
+      delivery.deliver
+      expect(ActionMailer::Base.deliveries.last.delivery_method).to be_a(Mail::TestMailer)
+    end
+  end
 end

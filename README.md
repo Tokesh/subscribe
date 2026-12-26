@@ -76,6 +76,7 @@ Each user sends through their own account, set up on the Sending page: a Gmail a
 - The password is encrypted (AES-256-GCM, with a key derived from `SECRET_KEY_BASE`) and never shown again; leaving the field blank keeps it. If `SECRET_KEY_BASE` changes, the page asks for the password again.
 - Until a user sets up an account, their sites send nothing: the admin pages say so, the subscribe form answers that sign-ups aren't open yet, and queued emails wait and retry.
 - The last sending error, such as a rejected login or a daily limit, shows on the Sending page and the site's page, and clears with the next email that goes out.
+- With a Google OAuth client (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`), the page also offers "Connect Gmail": the user grants only the `gmail.send` scope on Google's screen, and email goes out through the Gmail API, which can send but not read the mailbox. The refresh token is encrypted like passwords. When Google stops accepting it, the page says so and offers to connect again; "Disconnect Gmail" deletes it and asks Google to revoke it. See [Connect Gmail](docs/deploy.md#connect-gmail-optional).
 
 The admin pages add and edit sites, show subscriber counts, recent posts with how many emails were sent, the last feed check and failed background jobs. Subscribers can be filtered, searched, exported as CSV, and deleted for good, for example when someone asks to be forgotten.
 
@@ -101,7 +102,8 @@ Run `bundle exec rake jobs:work` for a long-running worker, or `bundle exec rake
 | --- | --- |
 | `MONGODB_URI` | MongoDB connection; required in production. |
 | `APP_HOST` | Hostname used in email links; required in production. With several, separated by commas, links use the first. |
-| `SECRET_KEY_BASE` | Signs confirmation and unsubscribe links and sign-in cookies, encrypts sending account passwords, and its last 8 characters unlock first-run setup. Changing it invalidates links in emails already sent and signs everyone out, and sending passwords must be entered again. |
+| `SECRET_KEY_BASE` | Signs confirmation and unsubscribe links and sign-in cookies, encrypts sending account passwords and Gmail tokens, and its last 8 characters unlock first-run setup. Changing it invalidates links in emails already sent and signs everyone out, and sending passwords must be entered again, or Gmail connected again. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google OAuth client for "Connect Gmail". Without them the button is hidden. |
 | `FEED_POLL_MINUTES` | How often feeds are read; defaults to `15`. |
 | `CONFIRMATIONS_PER_HOUR` | Ceiling on confirmation emails per site and hour; defaults to `100`. |
 

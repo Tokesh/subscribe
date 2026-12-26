@@ -16,6 +16,7 @@
       <% if @site.sending_account.last_error %><div class="error"><%= @site.sending_account.last_error %></div><% end %>
     <% else %>
       <span class="error">Nothing is sent: <%= @site.user == Current.user ? 'you have' : "#{@site.user.email_address} has" %> no usable sending account.</span>
+      <% if @site.sending_account&.last_error %><div class="error"><%= @site.sending_account.last_error %></div><% end %>
     <% end %>
   </td></tr>
   <tr><th>Subscribers</th><td>

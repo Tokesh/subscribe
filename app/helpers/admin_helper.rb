@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 module AdminHelper
+  SENDING_PROVIDERS = { 'gmail' => 'Gmail, app password', 'smtp' => 'SMTP', 'gmail_oauth' => 'Gmail, connected' }.freeze
+
+  def sending_provider(account)
+    SENDING_PROVIDERS.fetch(account.kind)
+  end
+
   def admin_time(time)
     time ? time.utc.strftime('%Y-%m-%d %H:%M UTC') : '—'
   end

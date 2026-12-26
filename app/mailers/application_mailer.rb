@@ -5,7 +5,7 @@ class ApplicationMailer < ActionMailer::Base
   layout 'mailer'
 
   after_deliver { @sending_account&.clear_error! }
-  rescue_from(*SendingAccount::SMTP_ERRORS) { |error| sending_failed(error) }
+  rescue_from(*SendingAccount::SENDING_ERRORS) { |error| sending_failed(error) }
 
   private
 
@@ -19,8 +19,15 @@ class ApplicationMailer < ActionMailer::Base
     raise Delivery::Unavailable, "The sending account's password can't be read; enter it again" unless account.usable?
 
     @sending_account = account
-    mail(from: email_address_with_name(account.from_address, from_name), delivery_method_options: account.smtp_settings,
-         **)
+    mail(from: email_address_with_name(account.from_address, from_name), **delivery_through(account), **)
+  end
+
+  # A connected Gmail sends through the Gmail API, but only where the app really sends (production's :smtp):
+  # development and test keep their email local, as they do for SMTP accounts.
+  def delivery_through(account)
+    options = { delivery_method_options: account.delivery_options }
+    options[:delivery_method] = :gmail_api if account.gmail_oauth? && delivery_method == :smtp
+    options
   end
 
   # Shown on the account's page. A refused recipient says nothing about the account.

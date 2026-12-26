@@ -21,6 +21,9 @@ Rails.application.routes.draw do
     resource :sending_account, path: 'sending' do
       post :send_test
     end
+    resource :google_connection, path: 'sending/google', only: :create do
+      get :callback
+    end
     resources :sites, except: :destroy do
       post :check, on: :member
       resources :subscribers, only: %i[index destroy]

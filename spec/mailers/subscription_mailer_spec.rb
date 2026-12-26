@@ -27,6 +27,15 @@ RSpec.describe SubscriptionMailer do
     expect(subscriber.site.sending_account.reload.last_error).to eq('550 5.4.5 Limit exceeded')
   end
 
+  it 'gives up on an address that Gmail refuses' do
+    subscriber = create_subscriber
+    message = described_class.confirm(subscriber.id.to_s)
+    allow(message.message.delivery_method).to receive(:deliver!)
+      .and_raise(GmailDelivery::RejectedRecipient, 'Gmail answered 400: Invalid To header')
+    expect { message.deliver_now }.not_to raise_error
+    expect(subscriber.site.sending_account.reload.last_error).to be_nil
+  end
+
   it 'waits for a sending account, so the job retries' do
     subscriber = create_subscriber
     subscriber.site.sending_account.destroy

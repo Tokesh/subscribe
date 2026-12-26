@@ -2,7 +2,7 @@
 
 class SubscriptionMailer < ApplicationMailer
   # The address doesn't exist: retrying won't help.
-  rescue_from Net::SMTPFatalError do |error|
+  rescue_from Net::SMTPFatalError, GmailDelivery::RejectedRecipient do |error|
     sending_failed(error) unless RejectedAddress.match?(error)
 
     Rails.logger.info('Confirmation email refused: no such address')

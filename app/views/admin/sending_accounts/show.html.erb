@@ -1,12 +1,31 @@
 <% content_for :title, 'Sending' %>
 <h1>Sending</h1>
 <p>
-  <%= link_to 'Edit', edit_admin_sending_account_path %>
+  <% unless @account.gmail_oauth? %><%= link_to 'Edit', edit_admin_sending_account_path %><% end %>
   <%= button_to 'Send test email', send_test_admin_sending_account_path, form_class: 'inline' %>
+  <% unless @account.gmail_oauth? %><%= render 'connect_gmail', label: 'Connect Gmail instead' %><% end %>
 </p>
 <table>
-  <tr><th>Provider</th><td><%= @account.gmail? ? 'Gmail' : 'SMTP' %></td></tr>
+  <tr><th>Provider</th><td><%= sending_provider(@account) %></td></tr>
   <tr><th>From</th><td><%= @account.from_address %></td></tr>
+<% if @account.gmail_oauth? %>
+  <tr><th>Connection</th><td>
+    <% if @account.usable? %>
+      Working
+    <% else %>
+      <span class="error">
+        <% if !GoogleOauth.configured? %>
+          Not working: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET aren't set on this instance.
+        <% elsif @account.refresh_token_unreadable? %>
+          Not working: the stored token can't be read, probably because SECRET_KEY_BASE changed.
+        <% else %>
+          Stopped working: Google no longer accepts it.
+        <% end %>
+      </span>
+      <%= render 'connect_gmail', label: 'Connect again' %>
+    <% end %>
+  </td></tr>
+<% else %>
   <tr><th>Server</th><td><%= @account.host %>:<%= @account.port %>, <%= @account.security == 'none' ? 'no encryption' : @account.security.upcase %></td></tr>
   <tr><th>Login</th><td><%= @account.username.presence || 'none' %></td></tr>
   <tr><th>Password</th><td>
@@ -16,6 +35,7 @@
       <%= @account.password.present? ? 'Saved' : 'None' %>
     <% end %>
   </td></tr>
+<% end %>
   <tr><th>Last test email</th><td><%= @account.verified_at ? admin_time(@account.verified_at) : 'Not sent yet' %></td></tr>
   <tr><th>Last error</th><td>
     <% if @account.last_error %>
@@ -26,6 +46,12 @@
   </td></tr>
 </table>
 <p class="muted">Test emails go to <%= Current.user.email_address %>. All your sites share this account's daily sending limit.</p>
-<h2>Remove</h2>
-<p>Deletes the stored login and password. Your sites stop sending until you set up an account again.</p>
-<%= button_to 'Remove sending account', admin_sending_account_path, method: :delete %>
+<% if @account.gmail_oauth? %>
+  <h2>Disconnect</h2>
+  <p>Deletes the stored token and asks Google to revoke it. Your sites stop sending until you set up an account again.</p>
+  <%= button_to 'Disconnect Gmail', admin_sending_account_path, method: :delete %>
+<% else %>
+  <h2>Remove</h2>
+  <p>Deletes the stored login and password. Your sites stop sending until you set up an account again.</p>
+  <%= button_to 'Remove sending account', admin_sending_account_path, method: :delete %>
+<% end %>
