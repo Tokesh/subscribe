@@ -33,6 +33,18 @@ RSpec.describe User do
     expect(described_class.authenticate_by(email_address: 'other@example.test', password: Auth::PASSWORD)).to be_nil
   end
 
+  it 'makes the owner an admin' do
+    expect(create_user(role: 'owner')).to be_admin
+    expect(create_user(role: 'user')).not_to be_admin
+  end
+
+  it "can't be deleted while it owns sites" do
+    user = create_user
+    create_site(user: user)
+    expect(user.destroy).to be(false)
+    expect(user.errors[:sites]).not_to be_empty
+  end
+
   it 'deletes its sessions with it' do
     user = create_user
     user.sessions.create!

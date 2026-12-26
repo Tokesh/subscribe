@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# A website whose readers can subscribe to new posts by email.
+# A website whose readers can subscribe to new posts by email. It belongs to the user who registered it.
 class Site
   include Mongoid::Document
   include Mongoid::Timestamps
@@ -21,10 +21,12 @@ class Site
   # When the feed was first read. Entries in that first read, or dated well before it, are never emailed.
   field :baseline_at, type: Time
 
+  belongs_to :user
   has_many :subscribers, dependent: :restrict_with_error
   has_many :posts, dependent: :restrict_with_error
 
   index({ slug: 1 }, unique: true)
+  index({ user_id: 1 })
 
   validates :slug, presence: true, format: { with: SLUG }, uniqueness: true
   validates :name, :url, :feed_url, presence: true
@@ -32,6 +34,12 @@ class Site
 
   before_validation { self.origins = ([origin_of(url)] + origins.map { |o| origin_of(o) }).compact.uniq }
   before_update :restart_feed, if: :feed_url_changed?
+
+  # The sites a user may see and manage: every site for an admin, their own for anyone else.
+  # Admin pages find sites only through this, so the rule lives in one place.
+  def self.visible_to(user)
+    user.admin? ? all : where(user_id: user.id)
+  end
 
   def to_param
     slug

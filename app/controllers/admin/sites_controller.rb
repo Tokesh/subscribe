@@ -5,10 +5,10 @@ module Admin
     before_action :load_site, only: %i[show edit update check]
 
     def index
-      @sites = Site.order_by(name: :asc).to_a
-      @counts = subscriber_counts
-      @jobs = { queued: Delayed::Job.where(failed_at: nil).count, failed: Delayed::Job.where(:failed_at.ne => nil).count }
-      @failed_jobs = Delayed::Job.where(:failed_at.ne => nil).order_by(failed_at: :desc).limit(5).to_a
+      @sites = Site.visible_to(Current.user).order_by(name: :asc).includes(:user).to_a
+      @counts = subscriber_counts(@sites.map(&:id))
+      @show_owners = @sites.map(&:user_id).uniq.size > 1
+      load_jobs if Current.user.admin?
     end
 
     def show
@@ -17,13 +17,13 @@ module Admin
     end
 
     def new
-      @site = Site.new
+      @site = Current.user.sites.new
     end
 
     def edit; end
 
     def create
-      @site = Site.new(site_params(:slug))
+      @site = Current.user.sites.new(site_params(:slug))
       if @site.save
         redirect_to admin_site_path(@site),
                     notice: 'Site added. The first feed read records existing posts without emailing them.'
@@ -53,10 +53,20 @@ module Admin
       params.expect(site: [:name, :url, :feed_url, :origins_text, *extra])
     end
 
-    # { [site_id, state] => count }
-    def subscriber_counts
+    # { [site_id, state] => count }, for the given sites only.
+    def subscriber_counts(site_ids)
+      match = { '$match' => { site_id: { '$in' => site_ids } } }
       group = { '$group' => { _id: { site: '$site_id', state: '$state' }, n: { '$sum' => 1 } } }
-      Subscriber.collection.aggregate([group]).to_h { |row| [[row['_id']['site'], row['_id']['state']], row['n']] }
+      Subscriber.collection.aggregate([match, group]).to_h do |row|
+        [[row['_id']['site'], row['_id']['state']], row['n']]
+      end
+    end
+
+    # Background jobs serve every site, so only admins see them.
+    def load_jobs
+      failed = Delayed::Job.where(:failed_at.ne => nil)
+      @jobs = { queued: Delayed::Job.where(failed_at: nil).count, failed: failed.count }
+      @failed_jobs = failed.order_by(failed_at: :desc).limit(5).to_a
     end
   end
 end

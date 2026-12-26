@@ -31,6 +31,14 @@ RSpec.describe 'Admin setup' do
     expect(response).to have_http_status(:not_found)
   end
 
+  it 'gives sites added from the console before setup to the owner' do
+    site = Site.new(slug: 'early', name: 'Early', url: 'https://early.example.test',
+                    feed_url: 'https://early.example.test/feed.xml')
+    site.save!(validate: false)
+    set_up
+    expect(site.reload.user).to eq(User.owner)
+  end
+
   it 'refuses the wrong characters and counts the attempt' do
     set_up(secret_suffix: suffix.reverse)
     expect(response).to have_http_status(:unprocessable_content)

@@ -15,6 +15,7 @@ class User
 
   has_secure_password
   has_many :sessions, dependent: :delete_all
+  has_many :sites, dependent: :restrict_with_error
 
   index({ email_address: 1 }, unique: true)
   # A second owner fails here, so two people finishing setup at the same moment can't both get in.
@@ -38,6 +39,11 @@ class User
 
     new(password: password.to_s) unless user
     nil
+  end
+
+  # Admins see instance-wide pages and every site. Today that is the owner.
+  def admin?
+    role == 'owner'
   end
 
   def self.owner

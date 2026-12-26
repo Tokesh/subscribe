@@ -35,7 +35,7 @@ On DigitalOcean App Platform or a similar service, deploy the repository's `Dock
 - With one container, set `RUN_WORKER_IN_WEB=true`.
 - With a separate worker, add a worker component from the same image running `bundle exec rake jobs:work`, with the same environment, and leave `RUN_WORKER_IN_WEB` unset.
 
-The container creates MongoDB indexes when it starts, so the database user needs permission to create indexes.
+The container creates MongoDB indexes and runs `bin/rails db:upgrade` when it starts, so the database user needs permission to create indexes. `db:upgrade` brings data from earlier versions up to date, for example giving sites from before sites had owners to the owner; it is safe to run any number of times.
 
 ## After Deploying
 
