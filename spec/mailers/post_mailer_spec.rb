@@ -16,6 +16,12 @@ RSpec.describe PostMailer do
     expect(mail[:from].display_names).to eq(['Test Blog'])
   end
 
+  it "goes through the owner's sending account" do
+    expect(mail.from).to eq(['sender@example.test'])
+    expect(mail.delivery_method.settings).to include(address: 'smtp.example.test', port: 587, enable_starttls: true,
+                                                     user_name: 'sender@example.test', password: 'smtp password')
+  end
+
   it 'includes the summary, a link and an unsubscribe link' do
     text = mail.text_part.body.decoded
     expect(text).to include('A short summary.', 'https://blog.example.test/new.html')

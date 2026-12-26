@@ -1,12 +1,31 @@
 # frozen_string_literal: true
 
+# Every email goes through a user's sending account: a site's email through its owner's.
 class ApplicationMailer < ActionMailer::Base
-  default from: -> { ENV.fetch('MAIL_FROM', 'subscribe@example.com') }
   layout 'mailer'
+
+  after_deliver { @sending_account&.clear_error! }
+  rescue_from(*SendingAccount::SMTP_ERRORS) { |error| sending_failed(error) }
 
   private
 
-  def from_site(site)
-    email_address_with_name(ENV.fetch('MAIL_FROM', 'subscribe@example.com'), site.name)
+  # The site's name as the sender name, the owner's address and SMTP server.
+  def mail_for_site(site, **)
+    mail_through(site.sending_account, from_name: site.name, **)
+  end
+
+  def mail_through(account, from_name: nil, **)
+    raise Delivery::Unavailable, 'No sending account is set up' unless account
+    raise Delivery::Unavailable, "The sending account's password can't be read; enter it again" unless account.usable?
+
+    @sending_account = account
+    mail(from: email_address_with_name(account.from_address, from_name), delivery_method_options: account.smtp_settings,
+         **)
+  end
+
+  # Shown on the account's page. A refused recipient says nothing about the account.
+  def sending_failed(error)
+    @sending_account&.record_error!(error) unless RejectedAddress.match?(error)
+    raise error
   end
 end

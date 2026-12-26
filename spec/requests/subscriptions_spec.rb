@@ -16,6 +16,15 @@ RSpec.describe 'Subscriptions' do
     expect(site.subscribers.first).to have_attributes(email: 'reader@example.test', state: 'pending')
   end
 
+  it "says sign-ups aren't open while the owner has no sending account" do
+    site.sending_account.destroy
+    perform_enqueued_jobs { subscribe }
+    expect(response).to have_http_status(:service_unavailable)
+    expect(response.body).to include("Sign-ups for Test Blog aren't open yet")
+    expect(site.subscribers.count).to eq(0)
+    expect(ActionMailer::Base.deliveries).to be_empty
+  end
+
   it 'emails a confirmation link' do
     perform_enqueued_jobs { subscribe }
     mail = ActionMailer::Base.deliveries.last

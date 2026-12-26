@@ -10,6 +10,14 @@
   <tr><th>Site</th><td><%= link_to @site.url, @site.url %></td></tr>
   <tr><th>Feed</th><td><%= link_to @site.feed_url, @site.feed_url %></td></tr>
   <tr><th>Origins</th><td><%= @site.origins.join(', ') %></td></tr>
+  <tr><th>Sends as</th><td>
+    <% if @site.can_send? %>
+      <%= @site.name %> &lt;<%= @site.sending_account.from_address %>&gt;
+      <% if @site.sending_account.last_error %><div class="error"><%= @site.sending_account.last_error %></div><% end %>
+    <% else %>
+      <span class="error">Nothing is sent: <%= @site.user == Current.user ? 'you have' : "#{@site.user.email_address} has" %> no usable sending account.</span>
+    <% end %>
+  </td></tr>
   <tr><th>Subscribers</th><td>
     <% @counts.each do |state, count| %>
       <%= link_to "#{count} #{state}", admin_site_subscribers_path(@site, state: state) %><br>

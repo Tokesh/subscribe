@@ -6,7 +6,7 @@ Subscriber lists stay on your own server: only the email address and its state a
 
 ## Stack
 
-Rails 8.1, Ruby 4.0, MongoDB 8.0 (as a replica set) and [`delayed_job_mongoid`](https://github.com/collectiveidea/delayed_job_mongoid) for background jobs. Email is sent over SMTP.
+Rails 8.1, Ruby 4.0, MongoDB 8.0 (as a replica set) and [`delayed_job_mongoid`](https://github.com/collectiveidea/delayed_job_mongoid) for background jobs. Email is sent over SMTP, through each user's own sending account.
 
 ## Development
 
@@ -69,6 +69,14 @@ On first run, `/admin` opens a setup page that creates the owner's account: an e
 
 Each site belongs to the user who added it, and a user sees and manages only their own sites: settings, subscribers, posts, feed status and CSV export. Someone else's site answers 404. The owner, the account created at setup, is the admin: it sees every site, with an Owner column once sites have different owners, and the background jobs, which serve the whole instance. Today the owner is the only user; inviting others will build on this.
 
+### Sending
+
+Each user sends through their own account, set up on the Sending page: a Gmail address with an [app password](https://myaccount.google.com/apppasswords), or any SMTP server (host, port 25, 465, 587, 1025 or 2525, STARTTLS, TLS or none for a local test server, login and From address). All of a user's sites send through it, with the site's name as the sender name, and share its daily limit. "Send test email" sends one to the user's own address and shows any error.
+
+- The password is encrypted (AES-256-GCM, with a key derived from `SECRET_KEY_BASE`) and never shown again; leaving the field blank keeps it. If `SECRET_KEY_BASE` changes, the page asks for the password again.
+- Until a user sets up an account, their sites send nothing: the admin pages say so, the subscribe form answers that sign-ups aren't open yet, and queued emails wait and retry.
+- The last sending error, such as a rejected login or a daily limit, shows on the Sending page and the site's page, and clears with the next email that goes out.
+
 The admin pages add and edit sites, show subscriber counts, recent posts with how many emails were sent, the last feed check and failed background jobs. Subscribers can be filtered, searched, exported as CSV, and deleted for good, for example when someone asks to be forgotten.
 
 ## How Posts Are Sent
@@ -83,7 +91,7 @@ The worker reads every site's feed every 15 minutes, using conditional GET so an
 - Each email is a separate job with its own record, claimed by the job that sends it, so a crash, a retry or two workers never email a post twice to the same reader, except when the process dies right after the SMTP server accepted a message.
 - Work interrupted before its jobs were queued is picked up again, by a retry or the next feed check.
 - An address that the SMTP server refuses for good is skipped for that post; other failures are retried.
-- Confirmation emails go before post emails in the queue, so someone who subscribes while a post goes out gets theirs first, before the list uses up the SMTP account's daily limit.
+- Confirmation emails go before post emails in the queue, so someone who subscribes while a post goes out gets theirs first, before the list uses up the sending account's daily limit.
 
 Run `bundle exec rake jobs:work` for a long-running worker, or `bundle exec rake jobs:run` from cron to process due work once.
 
@@ -93,9 +101,7 @@ Run `bundle exec rake jobs:work` for a long-running worker, or `bundle exec rake
 | --- | --- |
 | `MONGODB_URI` | MongoDB connection; required in production. |
 | `APP_HOST` | Hostname used in email links; required in production. With several, separated by commas, links use the first. |
-| `SECRET_KEY_BASE` | Signs confirmation and unsubscribe links and sign-in cookies, and its last 8 characters unlock first-run setup. Changing it invalidates links in emails already sent and signs everyone out. |
-| `SMTP_ADDRESS`, `MAIL_FROM` | Enable email in production. |
-| `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional SMTP settings; STARTTLS is enabled automatically. |
+| `SECRET_KEY_BASE` | Signs confirmation and unsubscribe links and sign-in cookies, encrypts sending account passwords, and its last 8 characters unlock first-run setup. Changing it invalidates links in emails already sent and signs everyone out, and sending passwords must be entered again. |
 | `FEED_POLL_MINUTES` | How often feeds are read; defaults to `15`. |
 | `CONFIRMATIONS_PER_HOUR` | Ceiling on confirmation emails per site and hour; defaults to `100`. |
 

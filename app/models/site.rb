@@ -41,6 +41,15 @@ class Site
     user.admin? ? all : where(user_id: user.id)
   end
 
+  # Email for the site goes through its owner's account.
+  def sending_account
+    user&.sending_account
+  end
+
+  def can_send?
+    sending_account&.usable? || false
+  end
+
   def to_param
     slug
   end

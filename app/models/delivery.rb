@@ -30,8 +30,8 @@ class Delivery
   def deliver
     return if sent_at || skipped_at
     return skip('unsubscribed') unless subscriber&.confirmed?
-    # Without SMTP settings Rails drops email silently; fail instead, so the job retries once email is set up.
-    raise Unavailable, 'Email delivery is not configured' unless ActionMailer::Base.perform_deliveries
+    # Fail rather than drop the email, so the job retries once the site's owner sets up a sending account.
+    raise Unavailable, 'The site has no usable sending account' unless post.site.can_send?
 
     send_claimed if claimed?
   end

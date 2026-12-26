@@ -20,19 +20,10 @@ Rails.application.configure do
   config.log_level = ENV.fetch('RAILS_LOG_LEVEL', 'info')
   config.silence_healthcheck_path = '/up'
   config.active_support.report_deprecations = false
-  config.action_mailer.perform_deliveries = ENV['SMTP_ADDRESS'].present? && ENV['MAIL_FROM'].present?
-  unless config.action_mailer.perform_deliveries
-    config.after_initialize { Rails.logger.warn('SMTP_ADDRESS and MAIL_FROM are not set: no email will be sent.') }
-  end
   config.action_mailer.raise_delivery_errors = true
   config.action_mailer.delivery_method = :smtp
-  config.action_mailer.smtp_settings = {
-    address: ENV.fetch('SMTP_ADDRESS', nil), port: ENV.fetch('SMTP_PORT', 587).to_i,
-    domain: app_hosts.first,
-    user_name: ENV.fetch('SMTP_USERNAME', nil), password: ENV.fetch('SMTP_PASSWORD', nil),
-    authentication: ENV['SMTP_USERNAME'].present? ? :plain : nil, enable_starttls_auto: true,
-    open_timeout: 5, read_timeout: 5
-  }
+  # Each email adds its sending account's server, login and TLS settings to these (see ApplicationMailer).
+  config.action_mailer.smtp_settings = { domain: app_hosts.first, open_timeout: 5, read_timeout: 5 }
   config.action_mailer.default_url_options = { host: app_hosts.first, protocol: 'https' }
   config.action_dispatch.log_rescued_responses = false
   config.hosts = app_hosts
