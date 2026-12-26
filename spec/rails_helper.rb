@@ -5,10 +5,12 @@ require_relative 'spec_helper'
 require_relative '../config/environment'
 require 'rspec/rails'
 require 'webmock/rspec'
+require_relative 'support/auth'
 require_relative 'support/factories'
 require_relative 'support/feeds'
 
 RSpec.configure do |config|
+  config.include Auth
   config.include Factories
   config.include Feeds
   config.include ActiveJob::TestHelper

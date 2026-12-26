@@ -24,7 +24,7 @@ bin/setup
 bundle exec rake
 ```
 
-Add a site at `/admin` (run the server with `ADMIN_PASSWORD` set), or from the console:
+Add a site at `/admin`, after creating your account there (see [Admin](#admin)), or from the console:
 
 ```sh
 bin/rails runner 'Site.create!(slug: "blog", name: "My Blog", url: "https://blog.example.com", feed_url: "https://blog.example.com/feed.xml")'
@@ -61,7 +61,11 @@ The form needs no CAPTCHA, so these limits keep it from being used to flood some
 
 ## Admin
 
-Set `ADMIN_PASSWORD` to enable the admin pages at `/admin`, behind HTTP basic authentication (user `admin`, or `ADMIN_USERNAME`). Use a long random password, e.g. from `openssl rand -hex 24`; without one, `/admin` answers 404.
+On first run, `/admin` opens a setup page that creates the owner's account: an email address, a password of at least 12 characters, and the last 8 characters of `SECRET_KEY_BASE` (in development, of `tmp/local_secret.txt`). Those characters prove you deployed the instance, so a stranger who finds it first can't claim it. Once the account exists, the setup page is gone and `/admin` asks you to sign in.
+
+- Passwords are stored as bcrypt hashes. Each signed-in browser is a session in MongoDB, so signing out, or changing the password on the Account page, ends it for good; changing the password also signs out every other browser.
+- Setup allows 10 wrong attempts an hour across all visitors, and sign-in 10 wrong passwords an hour per address, besides 10 attempts a minute per IP. The counts are kept in MongoDB, so they hold across processes and servers.
+- Forgot the password? Run `bin/rails users:reset_password` on the server (or `users:reset_password[someone@example.com]` for another user). It prints a new random password and signs the user out everywhere.
 
 The admin pages add and edit sites, show subscriber counts, recent posts with how many emails were sent, the last feed check and failed background jobs. Subscribers can be filtered, searched, exported as CSV, and deleted for good, for example when someone asks to be forgotten.
 
@@ -87,12 +91,11 @@ Run `bundle exec rake jobs:work` for a long-running worker, or `bundle exec rake
 | --- | --- |
 | `MONGODB_URI` | MongoDB connection; required in production. |
 | `APP_HOST` | Hostname used in email links; required in production. With several, separated by commas, links use the first. |
-| `SECRET_KEY_BASE` | Signs confirmation and unsubscribe links. Changing it invalidates links in emails already sent. |
+| `SECRET_KEY_BASE` | Signs confirmation and unsubscribe links and sign-in cookies, and its last 8 characters unlock first-run setup. Changing it invalidates links in emails already sent and signs everyone out. |
 | `SMTP_ADDRESS`, `MAIL_FROM` | Enable email in production. |
 | `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional SMTP settings; STARTTLS is enabled automatically. |
 | `FEED_POLL_MINUTES` | How often feeds are read; defaults to `15`. |
 | `CONFIRMATIONS_PER_HOUR` | Ceiling on confirmation emails per site and hour; defaults to `100`. |
-| `ADMIN_PASSWORD`, `ADMIN_USERNAME` | Enable the admin pages; the user defaults to `admin`. |
 
 ## Deploying
 
