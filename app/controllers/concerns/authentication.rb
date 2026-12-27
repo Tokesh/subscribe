@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 # Signs users in with a server-side Session, found from a signed cookie, so any session can be revoked.
+# Sessions end after Session::IDLE_TIMEOUT without use.
 module Authentication
   extend ActiveSupport::Concern
 
@@ -29,9 +30,17 @@ module Authentication
     Current.session ||= find_session_by_cookie
   end
 
+  # Using a session keeps it, and its cookie, alive for another Session::IDLE_TIMEOUT.
   def find_session_by_cookie
     id = cookies.signed[:session_id]
-    Session.where(id: id).first if id
+    session_record = Session.active.where(id: id).first if id
+    keep_alive(session_record) if session_record && !session_record.seen_recently?
+    session_record
+  end
+
+  def keep_alive(session_record)
+    session_record.seen!
+    remember_session(session_record)
   end
 
   def request_authentication
@@ -51,7 +60,8 @@ module Authentication
   end
 
   def remember_session(session_record)
-    cookies.signed.permanent[:session_id] = { value: session_record.id.to_s, httponly: true, same_site: :lax }
+    cookies.signed[:session_id] = { value: session_record.id.to_s, httponly: true, same_site: :lax,
+                                    expires: Session::IDLE_TIMEOUT.from_now }
   end
 
   # A new Rails session, so nothing set before signing in carries over, except the page to return to.

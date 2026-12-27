@@ -46,6 +46,12 @@ RSpec.describe 'Admin setup' do
     expect(FailedAttempt.count).to eq(0)
   end
 
+  it 'refuses an account without a password confirmation' do
+    set_up(user: account.except(:password_confirmation))
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(User.count).to eq(0)
+  end
+
   it 'stops after too many wrong attempts from anyone, even with the right characters' do
     10.times { FailedAttempt.record!('setup') }
     set_up

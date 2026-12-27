@@ -37,6 +37,19 @@ RSpec.describe 'Admin account' do
     expect(user.reload.authenticate(Auth::PASSWORD)).to be_truthy
   end
 
+  it 'refuses a new password without a confirmation' do
+    patch admin_account_path, params: { current_password: Auth::PASSWORD, password: new_password }
+    expect(response.body).to include('Password confirmation doesn&#39;t match')
+    expect(user.reload.authenticate(Auth::PASSWORD)).to be_truthy
+  end
+
+  it 'stops after too many wrong current passwords' do
+    10.times { change(current: 'wrong password') }
+    change
+    expect(response).to have_http_status(:too_many_requests)
+    expect(user.reload.authenticate(Auth::PASSWORD)).to be_truthy
+  end
+
   it 'refuses a blank, short or mismatched new password' do
     change(password: '')
     expect(response.body).to include('New password can&#39;t be blank.')

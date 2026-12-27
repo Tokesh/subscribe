@@ -21,6 +21,15 @@ RSpec.describe 'users:reset_password', type: :task do
     expect(owner.sessions.count).to eq(0)
   end
 
+  it 'lifts the sign-in limits on the address' do
+    owner = create_user(email_address: 'owner@example.test')
+    FailedAttempt.record!(FailedAttempt.sign_in_key(owner.email_address))
+    FailedAttempt.record!(FailedAttempt.sign_in_key(owner.email_address, '192.0.2.1'))
+    FailedAttempt.record!(FailedAttempt.sign_in_key('other@example.test'))
+    expect { task.invoke }.to output.to_stdout
+    expect(FailedAttempt.pluck(:key)).to eq([FailedAttempt.sign_in_key('other@example.test')])
+  end
+
   it 'resets the user with the given address' do
     create_user(role: 'owner')
     user = create_user(email_address: 'user@example.test', role: 'user')

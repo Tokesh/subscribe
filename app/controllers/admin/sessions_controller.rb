@@ -2,8 +2,11 @@
 
 module Admin
   class SessionsController < BaseController
-    # Failed sign-ins per address and hour, kept in MongoDB so the limit holds across processes.
-    MAX_FAILURES = 10
+    # Failed sign-ins per hour, kept in MongoDB so the limits hold across processes. Per address and IP, so a
+    # stranger who knows the address can't lock its owner out; and a higher ceiling per address, so the password
+    # can't be guessed from many IPs either.
+    MAX_FAILURES_PER_IP = 10
+    MAX_FAILURES = 100
 
     allow_unauthenticated_access only: %i[new create]
     rate_limit to: 10, within: 1.minute, only: :create, with: :too_many_requests, name: 'sign-in'
@@ -12,11 +15,11 @@ module Admin
     def new; end
 
     def create
-      key = attempt_key(params[:email_address])
-      return too_many_requests if FailedAttempt.exceeded?(key, MAX_FAILURES)
+      keys = attempt_keys
+      return too_many_requests if limited?(keys)
 
       user = User.authenticate_by(email_address: params[:email_address], password: params[:password])
-      return refuse(key) unless user
+      return refuse(keys) unless user
 
       start_new_session_for(user)
       redirect_to after_authentication_url
@@ -33,13 +36,17 @@ module Admin
       redirect_to new_admin_setup_path if User.setup_needed?
     end
 
-    # A digest, so addresses aren't stored with the attempts.
-    def attempt_key(email_address)
-      "sign-in:#{Digest::SHA256.hexdigest(User.normalize_email(email_address).to_s)}"
+    def attempt_keys
+      { ip: FailedAttempt.sign_in_key(params[:email_address], request.remote_ip),
+        address: FailedAttempt.sign_in_key(params[:email_address]) }
     end
 
-    def refuse(key)
-      FailedAttempt.record!(key)
+    def limited?(keys)
+      FailedAttempt.exceeded?(keys[:ip], MAX_FAILURES_PER_IP) || FailedAttempt.exceeded?(keys[:address], MAX_FAILURES)
+    end
+
+    def refuse(keys)
+      keys.each_value { |key| FailedAttempt.record!(key) }
       flash.now[:alert] = 'Wrong email address or password.'
       render :new, status: :unprocessable_content
     end

@@ -63,9 +63,9 @@ The form needs no CAPTCHA, so these limits keep it from being used to flood some
 
 On first run, `/admin` opens a setup page that creates the owner's account: an email address, a password of at least 12 characters, and the last 8 characters of `SECRET_KEY_BASE` (in development, of `tmp/local_secret.txt`). Those characters prove you deployed the instance, so a stranger who finds it first can't claim it. Once the account exists, the setup page is gone and `/admin` asks you to sign in.
 
-- Passwords are stored as bcrypt hashes. Each signed-in browser is a session in MongoDB, so signing out, or changing the password on the Account page, ends it for good; changing the password also signs out every other browser.
-- Setup allows 10 wrong attempts an hour across all visitors, and sign-in 10 wrong passwords an hour per address, besides 10 attempts a minute per IP. The counts are kept in MongoDB, so they hold across processes and servers.
-- Forgot the password? Run `bin/rails users:reset_password` on the server (or `users:reset_password[someone@example.com]` for another user). It prints a new random password and signs the user out everywhere.
+- Passwords are stored as bcrypt hashes. Each signed-in browser is a session in MongoDB, so signing out, or changing the password on the Account page, ends it for good; changing the password also signs out every other browser. A browser left unused for 30 days is signed out.
+- Setup allows 10 wrong attempts an hour across all visitors, sign-in 10 wrong passwords an hour per address and IP, and 100 per address from all IPs, so a stranger who knows the address can't lock its owner out; besides 10 attempts a minute per IP. The Account page allows 10 wrong current passwords an hour. The counts are kept in MongoDB, so they hold across processes and servers.
+- Forgot the password? Run `bin/rails users:reset_password` on the server (or `users:reset_password[someone@example.com]` for another user). It prints a new random password, signs the user out everywhere and lifts the sign-in limits on the address.
 
 The admin pages add and edit sites, show subscriber counts, recent posts with how many emails were sent, the last feed check and failed background jobs. Subscribers can be filtered, searched, exported as CSV, and deleted for good, for example when someone asks to be forgotten.
 

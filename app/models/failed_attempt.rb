@@ -13,6 +13,23 @@ class FailedAttempt
   index({ key: 1, created_at: 1 })
   index({ created_at: 1 }, expire_after_seconds: WINDOW.to_i)
 
+  # Sign-in failures are counted per address and client IP, and per address alone. Digests, so neither the
+  # address nor the IP is stored with the attempts.
+  def self.sign_in_key(email_address, ip = nil)
+    key = "sign-in:#{digest(User.normalize_email(email_address).to_s)}"
+    ip ? "#{key}:#{digest(ip)}" : key
+  end
+
+  # Forgets an address's sign-in failures from every IP, for example once its password was reset.
+  def self.clear_sign_in!(email_address)
+    where(key: /\A#{Regexp.escape(sign_in_key(email_address))}(?::|\z)/).delete_all
+  end
+
+  def self.digest(value)
+    Digest::SHA256.hexdigest(value.to_s)
+  end
+  private_class_method :digest
+
   def self.record!(key)
     create!(key: key)
   end

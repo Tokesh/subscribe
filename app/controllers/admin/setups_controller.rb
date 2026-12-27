@@ -38,8 +38,10 @@ module Admin
       not_found unless User.setup_needed?
     end
 
+    # A missing confirmation counts as blank, since has_secure_password skips the check when it is nil.
     def user_params
-      params.expect(user: %i[email_address password password_confirmation])
+      permitted = params.expect(user: %i[email_address password password_confirmation])
+      permitted.merge(password_confirmation: permitted[:password_confirmation].to_s)
     end
 
     def secret_suffix_matches?
