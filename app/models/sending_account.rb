@@ -11,10 +11,9 @@ class SendingAccount
   include EncryptedField
 
   KINDS = %w[gmail smtp gmail_oauth].freeze
-  # starttls requires the upgrade rather than falling back to plain text; none is for a local test server, so it
-  # takes no login, which would cross the network in the clear. tls (implicit TLS) is port 465's, and only its.
+  # starttls requires the upgrade rather than falling back to plain text; none is for a local test server.
+  # SmtpSecurityValidator checks them against the port and the login.
   SECURITIES = %w[starttls tls none].freeze
-  TLS_PORT = 465
   # Mail ports only, so the server can't be pointed at other services on its network. 1025 is Mailpit's.
   PORTS = [25, 465, 587, 1025, 2525].freeze
   GMAIL = { host: 'smtp.gmail.com', port: 587, security: 'starttls' }.freeze
@@ -57,9 +56,7 @@ class SendingAccount
     validates :port, inclusion: { in: PORTS, message: "must be one of #{PORTS.join(', ')}" }
     validates :host, presence: true, format: { with: HOST }
     validates :password, presence: true, if: -> { username.present? }
-    validates :username, absence: { message: 'needs STARTTLS or TLS, or the password would be sent in the clear' },
-                         if: -> { security == 'none' }
-    validate :security_matches_port
+    validates_with SmtpSecurityValidator
   end
 
   def gmail?
@@ -145,14 +142,5 @@ class SendingAccount
     assign_attributes(GMAIL)
     self.username = from_address
     self.password = password.gsub(/\s+/, '') if password&.match?(/\s/)
-  end
-
-  # Implicit TLS on any other port, or anything else on 465, can never connect.
-  def security_matches_port
-    if port == TLS_PORT && security != 'tls'
-      errors.add(:security, "must be TLS on port #{TLS_PORT}")
-    elsif port != TLS_PORT && security == 'tls'
-      errors.add(:security, "can be TLS only on port #{TLS_PORT}; use STARTTLS on port #{port}")
-    end
   end
 end
