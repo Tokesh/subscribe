@@ -102,6 +102,15 @@ RSpec.describe 'Admin Connect Gmail' do
       expect(flash[:alert]).to eq('Google has not verified that address.')
     end
 
+    it 'refuses an address it cannot send from, and revokes the token' do
+      stub_google_token(body: token_response(id_token: id_token(email: 'not-an-address')))
+      revoke = stub_google_revoke
+      get callback_admin_google_connection_path, params: { state: start, code: 'code-1' }
+      expect(flash[:alert]).to start_with("Gmail wasn't connected: From address")
+      expect(revoke).to have_been_requested
+      expect(user.reload.sending_account).to be_nil
+    end
+
     it 'says when the user turned Google down' do
       get callback_admin_google_connection_path, params: { state: start, error: 'access_denied' }
       expect(flash[:alert]).to eq("Gmail wasn't connected.")

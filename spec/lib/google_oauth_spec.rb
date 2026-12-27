@@ -36,6 +36,18 @@ RSpec.describe GoogleOauth do
       expect(grant.can_send?).to be(false)
     end
 
+    it 'refuses an ID token issued to another app' do
+      stub_google_token(body: token_response(id_token: id_token(aud: 'someone-else.apps.googleusercontent.com')))
+      expect { described_class.exchange(code: 'c', code_verifier: 'v', redirect_uri: 'u') }
+        .to raise_error(GoogleOauth::Error, /issued to this app/)
+    end
+
+    it 'refuses an ID token from another issuer' do
+      stub_google_token(body: token_response(id_token: id_token(iss: 'https://evil.example.test')))
+      expect { described_class.exchange(code: 'c', code_verifier: 'v', redirect_uri: 'u') }
+        .to raise_error(GoogleOauth::Error, /issued to this app/)
+    end
+
     it 'refuses an answer without a readable ID token' do
       stub_google_token(body: token_response(id_token: 'garbage'))
       expect { described_class.exchange(code: 'c', code_verifier: 'v', redirect_uri: 'u') }

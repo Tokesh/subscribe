@@ -38,11 +38,17 @@ module GmailConnection
       raise Refused, problem
     end
 
+    # For example an address the app can't send from. The token goes back to Google rather than stay valid unused.
+    def refuse_unsaved(account, grant)
+      GoogleOauth.revoke(grant.refresh_token)
+      raise Refused, "Gmail wasn't connected: #{account.errors.full_messages.to_sentence}."
+    end
+
     def connect(user, grant)
       account = user.sending_account || user.build_sending_account
       replaced = account.refresh_token if account.gmail_oauth?
       account.connect_gmail(grant)
-      account.save!
+      refuse_unsaved(account, grant) unless account.save
       GoogleOauth.revoke(replaced) if replaced && replaced != grant.refresh_token
       account
     end

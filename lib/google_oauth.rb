@@ -15,6 +15,7 @@ module GoogleOauth
   SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send'
   # openid and email only to learn the connected address; gmail.send can send but not read the mailbox.
   SCOPES = ['openid', 'email', SEND_SCOPE].freeze
+  ISSUERS = %w[https://accounts.google.com accounts.google.com].freeze
   TIMEOUT = 10
   NETWORK_ERRORS = [SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError, Net::HTTPBadResponse,
                     IOError].freeze
@@ -98,12 +99,21 @@ module GoogleOauth
       {}
     end
 
-    # The ID token comes straight from Google's token endpoint over TLS, so its signature needn't be checked
-    # (OpenID Connect Core 3.1.3.7).
+    # The ID token comes straight from Google's token endpoint over TLS, so its signature needn't be checked, but
+    # its issuer and audience still are (OpenID Connect Core 3.1.3.7).
     def id_token_claims(id_token)
-      JSON.parse(Base64.urlsafe_decode64(id_token.to_s.split('.')[1].to_s))
+      claims = JSON.parse(Base64.urlsafe_decode64(id_token.to_s.split('.')[1].to_s))
+      raise Error, "Google's answer had no readable ID token" unless claims.is_a?(Hash)
+      raise Error, "Google's ID token wasn't issued to this app" unless id_token_for_us?(claims)
+
+      claims
     rescue ArgumentError, JSON::ParserError
       raise Error, "Google's answer had no readable ID token"
+    end
+
+    def id_token_for_us?(claims)
+      ISSUERS.include?(claims['iss']) && Array(claims['aud']).include?(client_id) &&
+        (Array(claims['aud']).one? || claims['azp'] == client_id)
     end
 
     def expires_at(body)

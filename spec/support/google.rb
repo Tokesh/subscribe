@@ -13,8 +13,10 @@ module Google
     end
   end
 
-  def id_token(email: 'blog@gmail.com', verified: true)
-    claims = Base64.urlsafe_encode64({ email: email, email_verified: verified }.to_json, padding: false)
+  def id_token(email: 'blog@gmail.com', verified: true, aud: 'client-id.apps.googleusercontent.com',
+               iss: 'https://accounts.google.com')
+    claims = Base64.urlsafe_encode64({ iss: iss, aud: aud, email: email, email_verified: verified }.to_json,
+                                     padding: false)
     "header.#{claims}.signature"
   end
 
