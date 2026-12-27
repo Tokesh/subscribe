@@ -71,7 +71,7 @@ Each site belongs to the user who added it, and a user sees and manages only the
 
 ### Sending
 
-Each user sends through their own account, set up on the Sending page: a Gmail address with an [app password](https://myaccount.google.com/apppasswords), or any SMTP server (host, port 25, 465, 587, 1025 or 2525, STARTTLS, TLS or none for a local test server, login and From address). All of a user's sites send through it, with the site's name as the sender name, and share its daily limit. "Send test email" sends one to the user's own address and shows any error.
+Each user sends through their own account, set up on the Sending page: a Gmail address with an [app password](https://myaccount.google.com/apppasswords), or any SMTP server (host, port 25, 465, 587, 1025 or 2525, STARTTLS, TLS on port 465, or none for a local test server without a login, login and From address). All of a user's sites send through it, with the site's name as the sender name, and share its daily limit. "Send test email" sends one to the user's own address and shows any error.
 
 - The password is encrypted (AES-256-GCM, with a key derived from `SECRET_KEY_BASE`) and never shown again; leaving the field blank keeps it. If `SECRET_KEY_BASE` changes, the page asks for the password again.
 - Until a user sets up an account, their sites send nothing: the admin pages say so, the subscribe form answers that sign-ups aren't open yet, and queued emails wait and retry.

@@ -20,6 +20,38 @@ RSpec.describe SendingAccount do
     expect(account.errors.attribute_names).to include(:host, :port, :security, :from_address, :password)
   end
 
+  it 'removes the spaces Google shows in an app password' do
+    account = described_class.create!(user: user, kind: 'gmail', from_address: 'me@gmail.com',
+                                      password: ' abcd efgh ijkl mnop ')
+    expect(account.reload.password).to eq('abcdefghijklmnop')
+  end
+
+  it 'refuses a login without STARTTLS or TLS' do
+    account = described_class.new(user: user, kind: 'smtp', host: 'smtp.example.test', port: 25, security: 'none',
+                                  from_address: 'blog@example.test', username: 'me', password: 'secret')
+    expect(account).not_to be_valid
+    expect(account.errors[:username]).to include(/sent in the clear/)
+  end
+
+  it 'refuses port 465 without TLS' do
+    account = create_sending_account(user: user)
+    account.port = 465
+    expect(account).not_to be_valid
+    expect(account.errors[:security]).to eq(['must be TLS on port 465'])
+  end
+
+  it 'refuses TLS on a port other than 465' do
+    account = create_sending_account(user: user)
+    account.security = 'tls'
+    expect(account).not_to be_valid
+    expect(account.errors[:security]).to include(/only on port 465/)
+  end
+
+  it 'allows TLS on port 465' do
+    account = create_sending_account(user: user, port: 465, security: 'tls')
+    expect(account).to be_valid
+  end
+
   it 'allows a server without a login' do
     account = described_class.new(user: user, kind: 'smtp', host: 'mailpit', port: 1025, security: 'none',
                                   from_address: 'blog@example.test')

@@ -19,10 +19,10 @@ RSpec.describe 'Admin sending account' do
     post admin_sending_account_path, params: { sending_account: gmail }
     expect(response).to redirect_to(admin_sending_account_path)
     expect(user.reload.sending_account).to have_attributes(host: 'smtp.gmail.com', username: 'blog@gmail.com',
-                                                           password: 'abcd efgh ijkl mnop')
+                                                           password: 'abcdefghijklmnop')
     get admin_sending_account_path
     get edit_admin_sending_account_path
-    expect(response.body).not_to include('abcd efgh ijkl mnop')
+    expect(response.body).not_to include('abcdefghijklmnop')
     get admin_root_path
     expect(response.body).not_to include('Your sites send nothing until you')
   end

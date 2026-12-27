@@ -10,8 +10,10 @@ class SendingAccount
   include EncryptedField
 
   KINDS = %w[gmail smtp].freeze
-  # starttls requires the upgrade rather than falling back to plain text; none is for a local test server.
+  # starttls requires the upgrade rather than falling back to plain text; none is for a local test server, so it
+  # takes no login, which would cross the network in the clear. tls (implicit TLS) is port 465's, and only its.
   SECURITIES = %w[starttls tls none].freeze
+  TLS_PORT = 465
   # Mail ports only, so the server can't be pointed at other services on its network. 1025 is Mailpit's.
   PORTS = [25, 465, 587, 1025, 2525].freeze
   GMAIL = { host: 'smtp.gmail.com', port: 587, security: 'starttls' }.freeze
@@ -45,6 +47,9 @@ class SendingAccount
   validates :host, presence: true, format: { with: HOST }
   validates :from_address, presence: true, format: { with: Subscriber::EMAIL }
   validates :password, presence: true, if: -> { username.present? }
+  validates :username, absence: { message: 'needs STARTTLS or TLS, or the password would be sent in the clear' },
+                       if: -> { security == 'none' }
+  validate :security_matches_port
 
   def gmail?
     kind == 'gmail'
@@ -89,9 +94,20 @@ class SendingAccount
     value.to_s.strip.presence
   end
 
-  # A Gmail account sends from its own address, which is also the login.
+  # A Gmail account sends from its own address, which is also the login. Google shows app passwords in groups
+  # of four letters, and people paste the spaces too.
   def apply_gmail_preset
     assign_attributes(GMAIL)
     self.username = from_address
+    self.password = password.gsub(/\s+/, '') if password&.match?(/\s/)
+  end
+
+  # Implicit TLS on any other port, or anything else on 465, can never connect.
+  def security_matches_port
+    if port == TLS_PORT && security != 'tls'
+      errors.add(:security, "must be TLS on port #{TLS_PORT}")
+    elsif port != TLS_PORT && security == 'tls'
+      errors.add(:security, "can be TLS only on port #{TLS_PORT}; use STARTTLS on port #{port}")
+    end
   end
 end
