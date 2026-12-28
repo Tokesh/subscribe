@@ -7,11 +7,10 @@ Subscribe is one Docker image. It needs a MongoDB replica set (a single member i
 | Variable | Value |
 | --- | --- |
 | `APP_HOST` | The public hostname, e.g. `subscribe.example.com`. Used in email links and as the allowed host. |
-| `SECRET_KEY_BASE` | A long random secret, e.g. from `openssl rand -hex 64`. Signs confirmation and unsubscribe links: keep it, or links in emails already sent stop working. |
+| `SECRET_KEY_BASE` | A long random secret, e.g. from `openssl rand -hex 64`. Signs confirmation and unsubscribe links: keep it, or links in emails already sent stop working. Its last 8 characters unlock the setup page on first run. |
 | `MONGODB_URI` | A replica set connection string. Don't set `directConnection=true`. |
 | `SMTP_ADDRESS`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | The SMTP account. For Gmail: `smtp.gmail.com`, `587`, the address, and an [app password](https://support.google.com/accounts/answer/185833). |
 | `MAIL_FROM` | The sender address, which must belong to the SMTP account. Emails show the site's name as the sender name. |
-| `ADMIN_PASSWORD` | A long random password, e.g. from `openssl rand -hex 24`, for the admin pages at `/admin` (user `admin`). Leave it unset to turn them off. |
 | `RUN_WORKER_IN_WEB` | `true` to run background jobs inside the web process, so one container does everything. |
 
 Gmail limits how many messages an account sends: [about 500 a day](https://support.google.com/mail/answer/22839) for a personal account and [2,000](https://support.google.com/a/answer/166852) for Google Workspace. Each post is one message per subscriber, and confirmation emails count too. Past the limit, emails fail and are retried later, with growing delays, so a larger list needs another SMTP provider.
@@ -25,7 +24,7 @@ Without `SMTP_ADDRESS` and `MAIL_FROM`, the app runs but sends no email.
 1. Point a DNS record for `APP_HOST` at the server.
 2. Copy the repository to the server and create `.env` with the variables above, except `MONGODB_URI` and `RUN_WORKER_IN_WEB`, which `docker-compose.yml` sets.
 3. Run `docker compose up -d --build`.
-4. Add a site at `https://APP_HOST/admin`.
+4. Open `https://APP_HOST/admin`, create your account with the last 8 characters of `SECRET_KEY_BASE`, and add a site.
 
 Back up the `mongo-data` volume, for example with `docker compose exec mongo mongodump --archive > backup.archive`.
 

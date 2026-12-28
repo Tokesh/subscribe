@@ -15,6 +15,9 @@ Rails.application.routes.draw do
 
   namespace :admin do
     root 'sites#index'
+    resource :setup, only: %i[new create]
+    resource :session, only: %i[new create destroy]
+    resource :account, only: %i[edit update]
     resources :sites, except: :destroy do
       post :check, on: :member
       resources :subscribers, only: %i[index destroy]

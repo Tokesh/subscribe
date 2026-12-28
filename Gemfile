@@ -4,6 +4,7 @@ source 'https://rubygems.org'
 
 ruby '~> 4.0.10'
 
+gem 'bcrypt', '~> 3.1'
 gem 'csv', '~> 3.3'
 gem 'delayed_job_mongoid', '~> 3.0'
 gem 'mongoid', '~> 9.1', '>= 9.1.2'
