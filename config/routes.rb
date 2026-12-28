@@ -18,6 +18,9 @@ Rails.application.routes.draw do
     resource :setup, only: %i[new create]
     resource :session, only: %i[new create destroy]
     resource :account, only: %i[edit update]
+    resource :sending_account, path: 'sending' do
+      post :send_test
+    end
     resources :sites, except: :destroy do
       post :check, on: :member
       resources :subscribers, only: %i[index destroy]

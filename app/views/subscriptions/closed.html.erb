@@ -1,0 +1,4 @@
+<% content_for :title, "Not open yet | #{@site.name}" %>
+<h1>Not open yet</h1>
+<p>Sign-ups for <%= @site.name %> aren't open yet. Please try again later.</p>
+<%= render 'shared/back', site: @site, return_url: @return_url %>

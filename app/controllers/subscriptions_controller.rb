@@ -8,7 +8,7 @@ class SubscriptionsController < ApplicationController
   # Well below the site's hourly ceiling, so one client can't use it up and close the form for everyone.
   rate_limit to: 30, within: 1.hour, only: :create, with: :too_many_requests, name: 'hour'
 
-  before_action :load_site, :refuse_when_busy
+  before_action :load_site, :refuse_when_closed, :refuse_when_busy
 
   # Responds the same way whatever the address's state, so the form doesn't reveal who is subscribed.
   def create
@@ -31,6 +31,11 @@ class SubscriptionsController < ApplicationController
   def load_site
     @site = Site.find_by(slug: params[:site_id])
     @return_url = @site.return_url(params[:return_to])
+  end
+
+  # The owner hasn't set up a sending account, so no confirmation email could go out.
+  def refuse_when_closed
+    render :closed, status: :service_unavailable unless @site.can_send?
   end
 
   def refuse_when_busy

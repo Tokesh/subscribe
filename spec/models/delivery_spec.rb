@@ -59,10 +59,24 @@ RSpec.describe Delivery do
     expect(delivery).to have_attributes(skipped_at: be_present, skip_reason: 'unsubscribed')
   end
 
-  it 'fails without sending when email is not configured, so the job retries' do
-    allow(ActionMailer::Base).to receive(:perform_deliveries).and_return(false)
-    expect { delivery.deliver }.to raise_error(Delivery::Unavailable)
-    expect(delivery.reload.sent_at).to be_nil
+  it 'fails without sending while the owner has no sending account, so the job retries' do
+    delivery
+    site.sending_account.destroy
+    expect { delivery.reload.deliver }.to raise_error(Delivery::Unavailable)
+    expect(delivery.reload).to have_attributes(sent_at: nil, sending_at: nil)
+    expect(ActionMailer::Base.deliveries).to be_empty
+  end
+
+  it "records a sending error on the owner's account, and clears it once an email goes out" do
+    account = site.sending_account
+    allow(Mail::TestMailer).to receive(:new).and_wrap_original do |original, settings|
+      original.call(settings).tap { |mailer| allow(mailer).to receive(:deliver!).and_raise(Net::SMTPAuthenticationError, "535 5.7.8 Username and Password not accepted\nmore") }
+    end
+    expect { delivery.deliver }.to raise_error(Net::SMTPAuthenticationError)
+    expect(account.reload.last_error).to eq('535 5.7.8 Username and Password not accepted')
+    allow(Mail::TestMailer).to receive(:new).and_call_original
+    delivery.reload.deliver
+    expect(account.reload.last_error).to be_nil
   end
 
   it 'gives up on an address that the server refuses for good' do

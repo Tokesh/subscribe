@@ -15,13 +15,29 @@ RSpec.describe SubscriptionMailer do
     expect(bodies).to all(include('The link works for 3 days.'))
   end
 
-  it 'gives up only on an address that the server refuses for good' do
-    message = described_class.confirm(create_subscriber.id.to_s)
+  it 'gives up only on an address that the server refuses for good, and records the other errors' do
+    subscriber = create_subscriber
+    message = described_class.confirm(subscriber.id.to_s)
     smtp = message.message.delivery_method
     allow(smtp).to receive(:deliver!).and_raise(Net::SMTPFatalError, '550 5.1.1 No such user')
     expect { message.deliver_now }.not_to raise_error
+    expect(subscriber.site.sending_account.reload.last_error).to be_nil
     allow(smtp).to receive(:deliver!).and_raise(Net::SMTPFatalError, '550 5.4.5 Limit exceeded')
     expect { message.deliver_now }.to raise_error(Net::SMTPFatalError)
+    expect(subscriber.site.sending_account.reload.last_error).to eq('550 5.4.5 Limit exceeded')
+  end
+
+  it 'waits for a sending account, so the job retries' do
+    subscriber = create_subscriber
+    subscriber.site.sending_account.destroy
+    expect { described_class.confirm(subscriber.id.to_s).deliver_now }.to raise_error(Delivery::Unavailable)
+  end
+
+  it "waits when the account's password can't be read" do
+    subscriber = create_subscriber
+    subscriber.site.sending_account.set(password_ciphertext: 'not readable')
+    expect { described_class.confirm(subscriber.id.to_s).deliver_now }
+      .to raise_error(Delivery::Unavailable, /enter it again/)
   end
 
   it 'sends nothing once the subscriber is confirmed' do

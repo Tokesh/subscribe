@@ -1,0 +1,31 @@
+<% content_for :title, 'Sending' %>
+<h1>Sending</h1>
+<p>
+  <%= link_to 'Edit', edit_admin_sending_account_path %>
+  <%= button_to 'Send test email', send_test_admin_sending_account_path, form_class: 'inline' %>
+</p>
+<table>
+  <tr><th>Provider</th><td><%= @account.gmail? ? 'Gmail' : 'SMTP' %></td></tr>
+  <tr><th>From</th><td><%= @account.from_address %></td></tr>
+  <tr><th>Server</th><td><%= @account.host %>:<%= @account.port %>, <%= @account.security == 'none' ? 'no encryption' : @account.security.upcase %></td></tr>
+  <tr><th>Login</th><td><%= @account.username.presence || 'none' %></td></tr>
+  <tr><th>Password</th><td>
+    <% if @account.password_unreadable? %>
+      <span class="error">Can't be read, probably because SECRET_KEY_BASE changed. <%= link_to 'Enter it again', edit_admin_sending_account_path %>.</span>
+    <% else %>
+      <%= @account.password.present? ? 'Saved' : 'None' %>
+    <% end %>
+  </td></tr>
+  <tr><th>Last test email</th><td><%= @account.verified_at ? admin_time(@account.verified_at) : 'Not sent yet' %></td></tr>
+  <tr><th>Last error</th><td>
+    <% if @account.last_error %>
+      <span class="error"><%= @account.last_error %></span> <span class="muted"><%= admin_time(@account.last_error_at) %></span>
+    <% else %>
+      None
+    <% end %>
+  </td></tr>
+</table>
+<p class="muted">Test emails go to <%= Current.user.email_address %>. All your sites share this account's daily sending limit.</p>
+<h2>Remove</h2>
+<p>Deletes the stored login and password. Your sites stop sending until you set up an account again.</p>
+<%= button_to 'Remove sending account', admin_sending_account_path, method: :delete %>

@@ -7,7 +7,7 @@ class PostMailer < ApplicationMailer
     @site = @post.site
     @unsubscribe_url = unsubscribe_url(token: delivery.subscriber.unsubscribe_token)
     list_headers
-    mail(to: delivery.subscriber.email, from: from_site(@site), subject: @post.title)
+    mail_for_site(@site, to: delivery.subscriber.email, subject: @post.title)
   end
 
   private

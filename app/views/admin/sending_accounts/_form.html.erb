@@ -1,0 +1,36 @@
+<%= form_with model: @account, url: admin_sending_account_path, method: @account.persisted? ? :patch : :post do |form| %>
+  <% if @account.errors.any? %>
+    <div class="errors"><% @account.errors.full_messages.each do |message| %><div><%= message %></div><% end %></div>
+  <% end %>
+  <fieldset>
+    <legend>Provider</legend>
+    <label class="inline"><%= form.radio_button :kind, 'gmail' %> Gmail</label>
+    <label class="inline"><%= form.radio_button :kind, 'smtp' %> Another SMTP server</label>
+  </fieldset>
+
+  <%= form.label :from_address, 'Email address' %>
+  <%= form.email_field :from_address, required: true %>
+  <div class="muted">Emails come from this address, with each site's name as the sender name.</div>
+
+  <%= form.label :password %>
+  <%= form.password_field :password, value: nil, autocomplete: 'new-password' %>
+  <div class="muted">
+    For Gmail, an <a href="https://myaccount.google.com/apppasswords">app password</a>, which needs 2-Step
+    Verification on the account. An app password opens the whole mailbox, so an account used only for your blogs is safer.
+    <% if @account.persisted? %>Leave blank to keep the current password.<% end %>
+  </div>
+
+  <h2>Another SMTP server</h2>
+  <p class="muted">Only for "Another SMTP server". Gmail uses smtp.gmail.com, port 587, with STARTTLS.</p>
+  <%= form.label :host, 'Server' %>
+  <%= form.text_field :host, placeholder: 'smtp.example.com' %>
+  <%= form.label :port %>
+  <%= form.select :port, SendingAccount::PORTS %>
+  <%= form.label :security %>
+  <%= form.select :security, [['STARTTLS', 'starttls'], ['TLS', 'tls'], ['None (local test server only)', 'none']] %>
+  <%= form.label :username %>
+  <%= form.text_field :username, autocomplete: 'off' %>
+  <div class="muted">Leave blank for a server that needs no login.</div>
+
+  <p><%= form.submit 'Save' %></p>
+<% end %>

@@ -3,7 +3,7 @@
 class SubscriptionMailer < ApplicationMailer
   # The address doesn't exist: retrying won't help.
   rescue_from Net::SMTPFatalError do |error|
-    raise error unless RejectedAddress.match?(error)
+    sending_failed(error) unless RejectedAddress.match?(error)
 
     Rails.logger.info('Confirmation email refused: no such address')
   end
@@ -15,6 +15,6 @@ class SubscriptionMailer < ApplicationMailer
 
     @site = @subscriber.site
     @url = confirmation_url(token: @subscriber.confirmation_token)
-    mail(to: @subscriber.email, from: from_site(@site), subject: "Confirm your subscription to #{@site.name}")
+    mail_for_site(@site, to: @subscriber.email, subject: "Confirm your subscription to #{@site.name}")
   end
 end

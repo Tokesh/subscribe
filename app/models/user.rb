@@ -16,6 +16,7 @@ class User
   has_secure_password
   has_many :sessions, dependent: :delete_all
   has_many :sites, dependent: :restrict_with_error
+  has_one :sending_account, dependent: :destroy
 
   index({ email_address: 1 }, unique: true)
   # A second owner fails here, so two people finishing setup at the same moment can't both get in.

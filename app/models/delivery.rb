@@ -26,12 +26,12 @@ class Delivery
   index({ post_id: 1, subscriber_id: 1 }, unique: true)
   index({ subscriber_id: 1 })
 
-  # Sends the email unless it was sent already or the reader has unsubscribed since.
+  # Sends the email unless it was sent already or the reader has unsubscribed since. Without a usable sending
+  # account the mailer raises Unavailable rather than drop the email, so the job retries once the site's owner
+  # sets one up.
   def deliver
     return if sent_at || skipped_at
     return skip('unsubscribed') unless subscriber&.confirmed?
-    # Without SMTP settings Rails drops email silently; fail instead, so the job retries once email is set up.
-    raise Unavailable, 'Email delivery is not configured' unless ActionMailer::Base.perform_deliveries
 
     send_claimed if claimed?
   end

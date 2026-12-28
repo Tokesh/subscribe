@@ -13,7 +13,8 @@
       table { border-collapse: collapse; width: 100%; }
       th, td { text-align: left; padding: .35em .6em; border-bottom: 1px solid #ddd; vertical-align: top; }
       th { font-weight: 600; background: #f6f6f6; }
-      label { display: block; margin-top: 1em; font-weight: 600; }
+      label { display: block; margin-top: 1em; font-weight: 600; } label.inline { display: inline; margin-right: 1em; font-weight: normal; }
+      fieldset { border: 0; padding: 0; margin: 1em 0 0; } legend { font-weight: 600; }
       input[type=text], input[type=url], input[type=search], input[type=email], input[type=password], textarea { font: inherit; width: 100%; max-width: 32em; padding: .3em; }
       button, .button { font: inherit; padding: .3em 1em; cursor: pointer; }
       form.inline { display: inline; }
@@ -25,9 +26,12 @@
   <body>
     <% if authenticated? %>
       <nav>
-        <%= link_to 'Sites', admin_root_path %><%= link_to 'Add site', new_admin_site_path %><%= link_to 'Account', edit_admin_account_path %>
+        <%= link_to 'Sites', admin_root_path %><%= link_to 'Add site', new_admin_site_path %><%= link_to 'Sending', admin_sending_account_path %><%= link_to 'Account', edit_admin_account_path %>
         <%= button_to 'Sign out', admin_session_path, method: :delete, form_class: 'inline' %>
       </nav>
+    <% end %>
+    <% if authenticated? && !Current.user.sending_account&.usable? && controller_name != 'sending_accounts' %>
+      <p class="alert">Your sites send nothing until you <%= link_to 'set up a sending account', admin_sending_account_path %>.</p>
     <% end %>
     <% if notice %><p class="notice"><%= notice %></p><% end %>
     <% if alert %><p class="alert"><%= alert %></p><% end %>
