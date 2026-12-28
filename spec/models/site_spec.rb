@@ -3,6 +3,22 @@
 require 'rails_helper'
 
 RSpec.describe Site do
+  it 'needs an owner' do
+    site = described_class.new(slug: 'blog', name: 'Blog', url: 'https://b.example.test',
+                               feed_url: 'https://b.example.test/feed.xml')
+    expect(site).not_to be_valid
+    expect(site.errors[:user]).not_to be_empty
+  end
+
+  it 'shows every site to an admin and their own to anyone else' do
+    owner = create_user(role: 'owner')
+    user = create_user(role: 'user')
+    owners_site = create_site(user: owner)
+    users_site = create_site(user: user)
+    expect(described_class.visible_to(owner).to_a).to contain_exactly(owners_site, users_site)
+    expect(described_class.visible_to(user).to_a).to eq([users_site])
+  end
+
   it 'adds the origin of its url to its origins' do
     site = create_site(url: 'https://Blog.Example.test/posts', origins: ['http://localhost:4000/'])
     expect(site.origins).to eq(['https://blog.example.test', 'http://localhost:4000'])

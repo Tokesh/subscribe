@@ -1,5 +1,5 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-system('bin/rails', 'db:create_indexes', exception: true)
+system('bin/rails', 'db:create_indexes', 'db:upgrade', exception: true)
 exec(*ARGV)

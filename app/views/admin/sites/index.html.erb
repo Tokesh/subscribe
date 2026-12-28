@@ -5,10 +5,14 @@
 <% else %>
   <table>
     <% states = %w[confirmed pending unsubscribed] %>
-    <tr><th>Site</th><% states.each do |state| %><th><%= state.capitalize %></th><% end %><th>Feed checked</th></tr>
+    <tr>
+      <th>Site</th><% if @show_owners %><th>Owner</th><% end %>
+      <% states.each do |state| %><th><%= state.capitalize %></th><% end %><th>Feed checked</th>
+    </tr>
     <% @sites.each do |site| %>
       <tr>
         <td><%= link_to site.name, admin_site_path(site) %> <span class="muted"><%= site.slug %></span></td>
+        <% if @show_owners %><td><%= site.user.email_address %></td><% end %>
         <% states.each do |state| %>
           <td><%= link_to @counts.fetch([site.id, state], 0), admin_site_subscribers_path(site, state: state) %></td>
         <% end %>
@@ -21,18 +25,20 @@
   </table>
 <% end %>
 
-<h2>Background jobs</h2>
-<p><%= @jobs[:queued] %> queued, <%= @jobs[:failed] %> failed.</p>
-<% if @failed_jobs.any? %>
-  <table>
-    <tr><th>Failed</th><th>Job</th><th>Attempts</th><th>Error</th></tr>
-    <% @failed_jobs.each do |job| %>
-      <tr>
-        <td><%= admin_time(job.failed_at) %></td>
-        <td><%= job_name(job) %></td>
-        <td><%= job.attempts %></td>
-        <td><%= job.last_error.to_s.lines.first %></td>
-      </tr>
-    <% end %>
-  </table>
+<% if @jobs %>
+  <h2>Background jobs</h2>
+  <p><%= @jobs[:queued] %> queued, <%= @jobs[:failed] %> failed.</p>
+  <% if @failed_jobs.any? %>
+    <table>
+      <tr><th>Failed</th><th>Job</th><th>Attempts</th><th>Error</th></tr>
+      <% @failed_jobs.each do |job| %>
+        <tr>
+          <td><%= admin_time(job.failed_at) %></td>
+          <td><%= job_name(job) %></td>
+          <td><%= job.attempts %></td>
+          <td><%= job.last_error.to_s.lines.first %></td>
+        </tr>
+      <% end %>
+    </table>
+  <% end %>
 <% end %>

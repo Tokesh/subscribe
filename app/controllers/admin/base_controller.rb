@@ -15,8 +15,9 @@ module Admin
       render plain: 'Too many attempts, please try again later.', status: :too_many_requests
     end
 
+    # Someone else's site is not found, rather than forbidden, so its existence isn't revealed.
     def load_site
-      @site = Site.find_by(slug: params[:site_id] || params[:id])
+      @site = Site.visible_to(Current.user).find_by(slug: params[:site_id] || params[:id])
     end
   end
 end

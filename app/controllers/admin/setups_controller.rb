@@ -24,8 +24,7 @@ module Admin
       return refuse_secret unless secret_suffix_matches?
       return render :new, status: :unprocessable_content unless @user.save
 
-      start_new_session_for(@user)
-      redirect_to admin_root_path, notice: 'Your account is ready.'
+      finish_setup
     rescue Mongo::Error::OperationFailure => e
       raise unless e.code == 11_000 # Someone else finished setup a moment earlier.
 
@@ -48,6 +47,12 @@ module Admin
       expected = Rails.application.secret_key_base.last(SECRET_SUFFIX_LENGTH)
       given = params[:secret_suffix].to_s.strip
       given.length == SECRET_SUFFIX_LENGTH && ActiveSupport::SecurityUtils.secure_compare(given, expected)
+    end
+
+    def finish_setup
+      Upgrade.run # Sites added from the console before setup become the owner's.
+      start_new_session_for(@user)
+      redirect_to admin_root_path, notice: 'Your account is ready.'
     end
 
     def refuse_secret

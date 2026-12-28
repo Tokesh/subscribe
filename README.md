@@ -27,7 +27,7 @@ bundle exec rake
 Add a site at `/admin`, after creating your account there (see [Admin](#admin)), or from the console:
 
 ```sh
-bin/rails runner 'Site.create!(slug: "blog", name: "My Blog", url: "https://blog.example.com", feed_url: "https://blog.example.com/feed.xml")'
+bin/rails runner 'Site.create!(user: User.owner, slug: "blog", name: "My Blog", url: "https://blog.example.com", feed_url: "https://blog.example.com/feed.xml")'
 ```
 
 Without a local Ruby 4.0, prefix any command with `bin/docker-dev`, which runs it in a `ruby:4.0.10` container on the replica set's network, for example `bin/docker-dev bundle exec rake`.
@@ -66,6 +66,8 @@ On first run, `/admin` opens a setup page that creates the owner's account: an e
 - Passwords are stored as bcrypt hashes. Each signed-in browser is a session in MongoDB, so signing out, or changing the password on the Account page, ends it for good; changing the password also signs out every other browser. A browser left unused for 30 days is signed out.
 - Setup allows 10 wrong attempts an hour across all visitors, sign-in 10 wrong passwords an hour per address and IP, and 100 per address from all IPs, so a stranger who knows the address can't lock its owner out; besides 10 attempts a minute per IP. The Account page allows 10 wrong current passwords an hour. The counts are kept in MongoDB, so they hold across processes and servers.
 - Forgot the password? Run `bin/rails users:reset_password` on the server (or `users:reset_password[someone@example.com]` for another user). It prints a new random password, signs the user out everywhere and lifts the sign-in limits on the address.
+
+Each site belongs to the user who added it, and a user sees and manages only their own sites: settings, subscribers, posts, feed status and CSV export. Someone else's site answers 404. The owner, the account created at setup, is the admin: it sees every site, with an Owner column once sites have different owners, and the background jobs, which serve the whole instance. Today the owner is the only user; inviting others will build on this.
 
 The admin pages add and edit sites, show subscriber counts, recent posts with how many emails were sent, the last feed check and failed background jobs. Subscribers can be filtered, searched, exported as CSV, and deleted for good, for example when someone asks to be forgotten.
 
