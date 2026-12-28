@@ -16,7 +16,7 @@ class ApplicationMailer < ActionMailer::Base
 
   def mail_through(account, from_name: nil, **)
     raise Delivery::Unavailable, 'No sending account is set up' unless account
-    raise Delivery::Unavailable, "The sending account's password can't be read; enter it again" unless account.usable?
+    raise Delivery::Unavailable, unusable_message(account) unless account.usable?
 
     @sending_account = account
     mail(from: email_address_with_name(account.from_address, from_name), **delivery_through(account), **)
@@ -28,6 +28,10 @@ class ApplicationMailer < ActionMailer::Base
     options = { delivery_method_options: account.delivery_options }
     options[:delivery_method] = :gmail_api if account.gmail_oauth? && delivery_method == :smtp
     options
+  end
+
+  def unusable_message(account)
+    account.gmail_oauth? ? SendingAccount::RECONNECT : "The sending account's password can't be read; enter it again"
   end
 
   # Shown on the account's page. A refused recipient says nothing about the account.
