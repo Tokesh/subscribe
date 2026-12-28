@@ -73,7 +73,7 @@ class Delivery
     PostMailer.new_post(id.to_s).deliver_now
     update!(sent_at: Time.current)
     post.inc(sent_count: 1)
-  rescue Net::SMTPFatalError => e
+  rescue Net::SMTPFatalError, GmailDelivery::RejectedRecipient => e
     raise unless RejectedAddress.match?(e)
 
     skip('rejected')

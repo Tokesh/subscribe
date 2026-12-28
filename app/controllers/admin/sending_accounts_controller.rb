@@ -7,6 +7,8 @@ module Admin
 
     before_action :load_account, except: %i[new create]
     before_action :require_no_account, only: %i[new create]
+    # A connected Gmail has nothing to edit: it is connected again or disconnected.
+    before_action :refuse_connected_gmail, only: %i[edit update]
 
     def show; end
 
@@ -26,10 +28,13 @@ module Admin
       save_or_render(:edit, 'Sending account saved.')
     end
 
+    # Google is asked to revoke a connected Gmail's token too; the account goes even if Google doesn't answer.
     def destroy
+      GoogleOauth.revoke(@account.refresh_token) if @account.gmail_oauth? && @account.refresh_token
       @account.destroy
       redirect_to new_admin_sending_account_path,
-                  notice: 'Sending account removed. Your sites send nothing until you set one up.'
+                  notice: "#{@account.gmail_oauth? ? 'Gmail disconnected' : 'Sending account removed'}. " \
+                          'Your sites send nothing until you set one up.'
     end
 
     # Sends now rather than in the background, so the page can say whether it worked.
@@ -37,7 +42,7 @@ module Admin
       SendingAccountMailer.test_email(@account.id.to_s).deliver_now
       @account.verified!
       redirect_to admin_sending_account_path, notice: "Test email sent to #{Current.user.email_address}."
-    rescue *SendingAccount::SMTP_ERRORS, Delivery::Unavailable => e
+    rescue *SendingAccount::SENDING_ERRORS, Delivery::Unavailable => e
       redirect_to admin_sending_account_path, alert: "Test email failed: #{e.message.lines.first}"
     end
 
@@ -46,6 +51,10 @@ module Admin
     def load_account
       @account = Current.user.sending_account
       redirect_to new_admin_sending_account_path unless @account
+    end
+
+    def refuse_connected_gmail
+      redirect_to admin_sending_account_path if @account.gmail_oauth?
     end
 
     def require_no_account

@@ -8,11 +8,13 @@ require 'webmock/rspec'
 require_relative 'support/auth'
 require_relative 'support/factories'
 require_relative 'support/feeds'
+require_relative 'support/google'
 
 RSpec.configure do |config|
   config.include Auth
   config.include Factories
   config.include Feeds
+  config.include Google
   config.include ActiveJob::TestHelper
   config.include ActiveSupport::Testing::TimeHelpers
   config.infer_spec_type_from_file_location!

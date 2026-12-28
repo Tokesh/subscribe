@@ -1,13 +1,14 @@
 # Deploying
 
-Subscribe is one Docker image. It needs a MongoDB replica set (a single member is fine) and HTTPS in front of it. Each user sets up the SMTP account their sites send through in the app.
+Subscribe is one Docker image. It needs a MongoDB replica set (a single member is fine) and HTTPS in front of it. Each user sets up the account their sites send through in the app.
 
 ## Environment
 
 | Variable | Value |
 | --- | --- |
 | `APP_HOST` | The public hostname, e.g. `subscribe.example.com`. Used in email links and as the allowed host. |
-| `SECRET_KEY_BASE` | A long random secret, e.g. from `openssl rand -hex 64`. Signs confirmation and unsubscribe links: keep it, or links in emails already sent stop working. Its last 8 characters unlock the setup page on first run. It also encrypts sending account passwords, which must be entered again if it changes. |
+| `SECRET_KEY_BASE` | A long random secret, e.g. from `openssl rand -hex 64`. Signs confirmation and unsubscribe links: keep it, or links in emails already sent stop working. Its last 8 characters unlock the setup page on first run. It also encrypts sending account passwords and Gmail tokens, which must be entered or connected again if it changes. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional: a Google OAuth client for "Connect Gmail", see below. |
 | `MONGODB_URI` | A replica set connection string. Don't set `directConnection=true`. |
 | `RUN_WORKER_IN_WEB` | `true` to run background jobs inside the web process, so one container does everything. |
 
@@ -16,6 +17,21 @@ Subscribe is one Docker image. It needs a MongoDB replica set (a single member i
 After signing in, set up the sending account at `https://APP_HOST/admin/sending`: a Gmail address with an [app password](https://support.google.com/accounts/answer/185833), or another SMTP server. Until then, sites send nothing and their forms say sign-ups aren't open yet.
 
 Gmail limits how many messages an account sends: [about 500 a day](https://support.google.com/mail/answer/22839) for a personal account and [2,000](https://support.google.com/a/answer/166852) for Google Workspace. Each post is one message per subscriber, and confirmation emails count too. Past the limit, emails fail and are retried later, with growing delays, so a larger list needs another SMTP provider.
+
+### Connect Gmail (Optional)
+
+An app password opens the whole mailbox, and each user has to create one. With a Google OAuth client, the Sending page also offers "Connect Gmail" instead: users grant only the `gmail.send` scope, and email goes out through the Gmail API. One client serves every user of the instance.
+
+1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the Gmail API.
+2. Set up the OAuth consent screen (Google Auth Platform), with the scopes `openid`, `.../auth/userinfo.email` and `.../auth/gmail.send`.
+3. Create an OAuth client ID of type "Web application", with the authorized redirect URI `https://APP_HOST/admin/sending/google/callback`. If people sign in on more than one of `APP_HOST`'s names, add each one.
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` and restart.
+
+Things to know:
+
+- While the client's publishing status is "Testing", only the test users you list can connect, and Google expires their refresh tokens after 7 days, so the connection stops working every week. Publish the app ("In production") to keep connections.
+- `gmail.send` is a [sensitive scope](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification). Until Google verifies the app, users see an "unverified app" warning, and at most 100 users can connect.
+- The same daily sending limits apply as with an app password.
 
 
 ## Option 1: One Small Server

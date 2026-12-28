@@ -1,4 +1,10 @@
 <% content_for :title, 'Sending' %>
 <h1>Set up sending</h1>
 <p>Your sites send confirmation and post emails through this account. Until it's set up, they send nothing.</p>
+<% if GoogleOauth.configured? %>
+  <h2>Gmail</h2>
+  <p>Connect a Gmail account on Google's screen. Subscribe can then send email as that account, but can't read its mailbox.</p>
+  <p><%= render 'connect_gmail', label: 'Connect Gmail' %></p>
+  <h2>Or an app password, or another SMTP server</h2>
+<% end %>
 <%= render 'form' %>

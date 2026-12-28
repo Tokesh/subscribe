@@ -1,0 +1,4 @@
+<%# The Connect Gmail button, shown only when the instance has a Google OAuth client. %>
+<% if GoogleOauth.configured? %>
+  <%= button_to label, admin_google_connection_path, form_class: 'inline' %>
+<% end %>
